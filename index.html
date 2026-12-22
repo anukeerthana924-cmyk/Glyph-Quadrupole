@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101619">
+  <title>Plasma-Conduit Rheostat</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="wordmark" href="index.html" aria-label="Plasma-Conduit Rheostat home">
+        <span class="wordmark-mark" aria-hidden="true">P</span>
+        <span>PLASMA<span class="wordmark-divider">/</span>CONDUIT</span>
+      </a>
+      <p class="build-label">RHEOSTAT SURVIVAL <span>·</span> FIELD TEST 01</p>
+      <div class="system-state"><span class="state-light"></span> SYSTEM ONLINE</div>
+    </header>
+
+    <section class="game-layout" aria-label="Game screen">
+      <aside class="readout" aria-label="Reactor status">
+        <div class="readout-heading">
+          <span class="eyebrow">CORE TELEMETRY</span>
+          <span class="readout-index">01 — 03</span>
+        </div>
+        <div class="metric">
+          <div class="metric-label"><span>CORE TEMP</span><span class="metric-unit">K</span></div>
+          <div class="metric-value">3,240<span class="metric-decimal">.8</span></div>
+          <div class="meter"><span class="meter-fill meter-fill-hot"></span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label"><span>CONDUIT LOAD</span><span class="metric-unit">%</span></div>
+          <div class="metric-value">68<span class="metric-decimal">.2</span></div>
+          <div class="meter"><span class="meter-fill meter-fill-cool"></span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-label"><span>SHIELD INTEGRITY</span><span class="metric-unit">%</span></div>
+          <div class="metric-value">92<span class="metric-decimal">.0</span></div>
+          <div class="meter"><span class="meter-fill meter-fill-green"></span></div>
+        </div>
+        <div class="readout-footer"><span>REACTOR A-07</span><span>STABLE</span></div>
+      </aside>
+
+      <div class="viewport-frame">
+        <div class="viewport-label"><span>CHAMBER 01</span><span>LIVE FEED <i></i></span></div>
+        <canvas id="game-canvas" aria-label="Animated plasma reactor chamber" role="img">
+          Your browser does not support the HTML canvas element.
+        </canvas>
+        <div class="viewport-caption"><span>REACTOR CHAMBER / SECTOR 04</span><span class="coordinates">X 042.18&nbsp; Y 019.76</span></div>
+      </div>
+
+      <aside class="readout right-readout" aria-label="Shift status">
+        <div class="readout-heading">
+          <span class="eyebrow">SHIFT STATUS</span>
+          <span class="readout-index">02 — 03</span>
+        </div>
+        <div class="shift-block">
+          <span class="eyebrow">SURVIVAL TIME</span>
+          <span class="shift-time">00<span>:</span>00<span>:</span>00</span>
+          <span class="shift-note">AWAITING OPERATOR</span>
+        </div>
+        <div class="shift-block wave-block">
+          <span class="eyebrow">INCOMING WAVE</span>
+          <div class="wave-number">—<span> / 10</span></div>
+          <span class="shift-note">THREAT UNDETECTED</span>
+        </div>
+        <div class="readout-footer"><span>SECTOR 04</span><span>NO CONTACT</span></div>
+      </aside>
+    </section>
+
+    <footer class="bottom-bar">
+      <div class="operator-note"><span class="eyebrow">OPERATOR LOG</span><span>Reactor awaiting manual calibration.</span></div>
+      <div class="control-note"><span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span><span class="control-label">MOVE</span><span class="control-spacer"></span><span class="keycap keycap-wide">SPACE</span><span class="control-label">DISCHARGE</span></div>
+      <span class="build-number">PCRS&nbsp; // &nbsp;v0.1.0</span>
+    </footer>
+  </main>
+</body>
+</html>
