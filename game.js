@@ -22,6 +22,7 @@ function resizeCanvas() {
   canvas.width = Math.round(scene.width * scene.pixelRatio);
   canvas.height = Math.round(scene.height * scene.pixelRatio);
   context.setTransform(scene.pixelRatio, 0, 0, scene.pixelRatio, 0, 0);
+  ensurePlayerOnWalkableGround();
 }
 
 function drawBackground() {
@@ -806,12 +807,16 @@ function resolveCourtMovement(position, delta, radius = 8) {
 
 class CourtPlayer {
   constructor() {
+    this.speed = 155;
+    this.radius = 8;
+    this.reset();
+  }
+
+  reset() {
     this.x = 0.5;
     this.y = 0.91;
     this.facingX = 0;
     this.facingY = -1;
-    this.speed = 155;
-    this.radius = 8;
     this.walkCycle = 0;
     this.moving = false;
   }
@@ -929,6 +934,21 @@ class CourtPlayer {
 
 const player = new CourtPlayer();
 const movementKeys = new Set();
+
+function ensurePlayerOnWalkableGround() {
+  if (scene.width === 0 || scene.height === 0) {
+    return;
+  }
+
+  const position = { x: player.x * scene.width, y: player.y * scene.height };
+  if (!isCourtPositionBlocked(position.x, position.y, player.radius)) {
+    return;
+  }
+
+  const safePosition = findNearestSafePlayerPosition(position);
+  player.x = safePosition.x / scene.width;
+  player.y = safePosition.y / scene.height;
+}
 
 function resetUnstableFloorTiles() {
   unstableFloorTiles.forEach((tile) => {
@@ -1348,6 +1368,7 @@ canvas.addEventListener('keydown', (event) => {
 function startLevel(level) {
   activeLevel.textContent = `LEVEL ${String(level).padStart(2, '0')} · ${levelNames[level]}`;
   movementKeys.clear();
+  player.reset();
   resetUnstableFloorTiles();
   componentStatus.textContent = 'Move with WASD or arrow keys. Click a control station to interact.';
   menuScreen.hidden = true;
