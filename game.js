@@ -717,8 +717,8 @@ const staticObstacles = [
   ...sandstoneWalls.map((wall) => ({ ...wall, name: 'Sandstone wall', type: 'wall' })),
   { x: 0.27, y: 0.34, width: 0.04, height: 0.09, name: 'Northwest monolith', type: 'monolith' },
   { x: 0.69, y: 0.34, width: 0.04, height: 0.09, name: 'Northeast monolith', type: 'monolith' },
-  { x: 0.035, y: 0.64, width: 0.08, height: 0.24, name: 'West colonnade', type: 'pillar' },
-  { x: 0.885, y: 0.64, width: 0.08, height: 0.24, name: 'East colonnade', type: 'pillar' },
+  { x: 0.025, y: 0.43, width: 0.103, height: 0.45, name: 'West colonnade', type: 'pillar' },
+  { x: 0.872, y: 0.43, width: 0.103, height: 0.45, name: 'East colonnade', type: 'pillar' },
   { x: 0.15, y: 0.46, width: 0.06, height: 0.12, name: 'West obelisk plinth', type: 'obelisk' },
   { x: 0.79, y: 0.46, width: 0.06, height: 0.12, name: 'East obelisk plinth', type: 'obelisk' },
   { x: 0.09, y: 0.64, width: 0.045, height: 0.09, name: 'Southwest obelisk plinth', type: 'obelisk' },
@@ -790,6 +790,132 @@ function resolveCourtMovement(position, delta, radius = 8) {
   }
   return resolved;
 }
+
+class CourtPlayer {
+  constructor() {
+    this.x = 0.5;
+    this.y = 0.91;
+    this.facingX = 0;
+    this.facingY = -1;
+    this.speed = 155;
+    this.radius = 8;
+    this.walkCycle = 0;
+    this.moving = false;
+  }
+
+  update(deltaSeconds, keys) {
+    let directionX = Number(keys.has('d') || keys.has('ArrowRight')) - Number(keys.has('a') || keys.has('ArrowLeft'));
+    let directionY = Number(keys.has('s') || keys.has('ArrowDown')) - Number(keys.has('w') || keys.has('ArrowUp'));
+    this.moving = directionX !== 0 || directionY !== 0;
+    if (!this.moving || scene.width === 0 || scene.height === 0) {
+      return;
+    }
+
+    const length = Math.hypot(directionX, directionY);
+    directionX /= length;
+    directionY /= length;
+    this.facingX = directionX;
+    this.facingY = directionY;
+
+    const position = resolveCourtMovement(
+      { x: this.x * scene.width, y: this.y * scene.height },
+      { x: directionX * this.speed * deltaSeconds, y: directionY * this.speed * deltaSeconds },
+      this.radius,
+    );
+    const movedX = position.x !== this.x * scene.width;
+    const movedY = position.y !== this.y * scene.height;
+    this.moving = movedX || movedY;
+    if (this.moving) {
+      this.walkCycle += deltaSeconds * 13;
+    }
+    this.x = position.x / scene.width;
+    this.y = position.y / scene.height;
+  }
+
+  draw() {
+    const x = this.x * scene.width;
+    const y = this.y * scene.height;
+    const scale = Math.max(1.08, Math.min(1.45, scene.width / 540));
+    const idleBob = this.moving ? 0 : Math.sin(scene.time * 0.003) * 0.6;
+    const stride = this.moving ? Math.sin(this.walkCycle) * 2.4 * scale : 0;
+    const facingAngle = Math.atan2(this.facingY, this.facingX) + Math.PI / 2;
+
+    context.save();
+    context.translate(x, y + idleBob);
+    context.fillStyle = 'rgba(57, 38, 27, 0.38)';
+    context.beginPath();
+    context.ellipse(1, 2 * scale, 10 * scale, 4 * scale, 0, 0, Math.PI * 2);
+    context.fill();
+    context.rotate(facingAngle);
+
+    context.fillStyle = '#533c2e';
+    context.beginPath();
+    context.ellipse(-3 * scale, 7 * scale + stride, 2 * scale, 3 * scale, 0, 0, Math.PI * 2);
+    context.ellipse(3 * scale, 7 * scale - stride, 2 * scale, 3 * scale, 0, 0, Math.PI * 2);
+    context.fill();
+
+    const robe = context.createLinearGradient(-9 * scale, 0, 9 * scale, 0);
+    robe.addColorStop(0, '#6d4933');
+    robe.addColorStop(0.48, '#d3a066');
+    robe.addColorStop(1, '#795039');
+    context.fillStyle = robe;
+    context.beginPath();
+    context.moveTo(0, -10 * scale);
+    context.quadraticCurveTo(9 * scale, -5 * scale, 8 * scale, 4 * scale);
+    context.lineTo(6 * scale, 9 * scale);
+    context.lineTo(-6 * scale, 9 * scale);
+    context.lineTo(-8 * scale, 4 * scale);
+    context.quadraticCurveTo(-9 * scale, -5 * scale, 0, -10 * scale);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = 'rgba(247, 211, 157, 0.8)';
+    context.lineWidth = 1.2 * scale;
+    context.stroke();
+
+    context.fillStyle = '#53c6b8';
+    context.beginPath();
+    context.moveTo(-6 * scale, 1 * scale);
+    context.lineTo(6 * scale, -1 * scale);
+    context.lineTo(7 * scale, 2 * scale);
+    context.lineTo(-5 * scale, 4 * scale);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = '#9b6946';
+    context.beginPath();
+    context.moveTo(-4 * scale, -5 * scale);
+    context.lineTo(-8 * scale, 1 * scale + stride);
+    context.lineTo(-5 * scale, 3 * scale + stride);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(4 * scale, -5 * scale);
+    context.lineTo(8 * scale, 1 * scale - stride);
+    context.lineTo(5 * scale, 3 * scale - stride);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = '#f0c98e';
+    context.beginPath();
+    context.arc(0, -8 * scale, 4.5 * scale, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#755039';
+    context.beginPath();
+    context.arc(0, -9.1 * scale, 4.8 * scale, Math.PI, Math.PI * 2);
+    context.lineTo(3.4 * scale, -7.4 * scale);
+    context.lineTo(-3.4 * scale, -7.4 * scale);
+    context.closePath();
+    context.fill();
+    context.fillStyle = '#a4fff0';
+    context.beginPath();
+    context.arc(0, -8 * scale, 1.35 * scale, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+}
+
+const player = new CourtPlayer();
+const movementKeys = new Set();
 
 function drawAccessPaths() {
   const { width, height } = scene;
@@ -914,6 +1040,11 @@ window.courtCollision = Object.freeze({
   getMap: getCourtCollisionMap,
   getHazardsAt: getCourtHazardsAt,
 });
+window.courtPlayer = Object.freeze({
+  getPosition: () => ({ x: player.x * scene.width, y: player.y * scene.height }),
+  getFacing: () => ({ x: player.facingX, y: player.facingY }),
+  getRadius: () => player.radius,
+});
 
 function drawParticles(deltaSeconds) {
   const { width, height, particles } = scene;
@@ -933,6 +1064,9 @@ function render(timestamp) {
   const deltaSeconds = previousFrame === 0 ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
   previousFrame = timestamp;
   scene.time = timestamp;
+  if (!gameScreen.hidden) {
+    player.update(deltaSeconds, movementKeys);
+  }
 
   drawBackground();
   drawAccessPaths();
@@ -947,6 +1081,7 @@ function render(timestamp) {
   courtComponents.filter((component) => component instanceof ObeliskComponent).slice(2).forEach((component) => component.draw());
   courtComponents.filter((component) => component instanceof FieldController || component instanceof QuadrupoleNetwork || component instanceof IonEmitter)
     .forEach((component) => component.draw());
+  player.draw();
   drawParticles(deltaSeconds);
   requestAnimationFrame(render);
 }
@@ -1000,6 +1135,10 @@ canvas.addEventListener('click', (event) => {
   interactAt(event.clientX - bounds.left, event.clientY - bounds.top);
 });
 
+canvas.addEventListener('pointerdown', () => {
+  canvas.focus({ preventScroll: true });
+});
+
 canvas.addEventListener('pointermove', (event) => {
   const bounds = canvas.getBoundingClientRect();
   let hoveringComponent = false;
@@ -1018,17 +1157,41 @@ canvas.addEventListener('pointermove', (event) => {
   canvas.style.cursor = hoveringComponent ? 'pointer' : 'default';
 });
 
-canvas.addEventListener('keydown', (event) => {
-  const navigationKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-  if (navigationKeys.includes(event.key)) {
-    event.preventDefault();
-    const direction = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
-    const start = selectedComponentIndex < 0 ? (direction > 0 ? -1 : 0) : selectedComponentIndex;
-    const next = (start + direction + courtComponents.length) % courtComponents.length;
-    selectComponent(next);
-    componentStatus.textContent = `${courtComponents[next].name} selected. Press Enter or Space to activate.`;
+const movementKeysByCode = new Map([
+  ['KeyW', 'w'],
+  ['KeyA', 'a'],
+  ['KeyS', 's'],
+  ['KeyD', 'd'],
+  ['ArrowUp', 'ArrowUp'],
+  ['ArrowLeft', 'ArrowLeft'],
+  ['ArrowDown', 'ArrowDown'],
+  ['ArrowRight', 'ArrowRight'],
+]);
+
+window.addEventListener('keydown', (event) => {
+  const movementKey = movementKeysByCode.get(event.code);
+  if (!movementKey || gameScreen.hidden || document.activeElement !== canvas) {
     return;
   }
+  event.preventDefault();
+  movementKeys.add(movementKey);
+});
+
+window.addEventListener('keyup', (event) => {
+  const movementKey = movementKeysByCode.get(event.code);
+  if (movementKey) {
+    movementKeys.delete(movementKey);
+  }
+});
+
+window.addEventListener('blur', () => movementKeys.clear());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    movementKeys.clear();
+  }
+});
+
+canvas.addEventListener('keydown', (event) => {
   if (event.key === ' ') {
     event.preventDefault();
     if (selectedComponentIndex >= 0) {
@@ -1044,13 +1207,15 @@ canvas.addEventListener('keydown', (event) => {
 
 function startLevel(level) {
   activeLevel.textContent = `LEVEL ${String(level).padStart(2, '0')} · ${levelNames[level]}`;
+  movementKeys.clear();
   menuScreen.hidden = true;
   gameScreen.hidden = false;
   resizeCanvas();
-  gameScreen.querySelector('[data-menu-link]').focus();
+  canvas.focus({ preventScroll: true });
 }
 
 function showMenu() {
+  movementKeys.clear();
   gameScreen.hidden = true;
   menuScreen.hidden = false;
   menuScreen.querySelector('[data-start-game]').focus();

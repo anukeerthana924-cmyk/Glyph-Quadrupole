@@ -89,6 +89,7 @@ body {
 .control-note { display: flex; align-items: center; gap: 5px; }
 .keycap { display: grid; width: 21px; height: 21px; place-items: center; border: 1px solid #3b4949; color: #b5c1ba; font-family: var(--mono); font-size: 9px; }
 .keycap-wide { width: 49px; }
+.direction-cap { width: 61px; font-size: 8px; letter-spacing: 0; }
 .control-label { margin-left: 4px; color: #899794; font-size: 8px; }
 .control-spacer { width: 13px; }
 .build-number { color: #566366; font-size: 8px; }
@@ -179,6 +180,7 @@ body {
   .control-note { gap: 4px; }
   .keycap { width: 19px; height: 19px; }
   .keycap-wide { width: 44px; }
+  .direction-cap { width: 57px; }
   .control-label { font-size: 7px; }
   .control-spacer { width: 5px; }
 }
