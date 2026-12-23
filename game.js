@@ -700,6 +700,221 @@ const courtComponents = [
   new WindingTube('West winding tube', [{ x: 0.37, y: 0.66 }, { x: 0.24, y: 0.74 }, { x: 0.18, y: 0.73 }, { x: 0.1, y: 0.77 }], 0.69),
 ];
 
+const courtBounds = { left: 0.025, right: 0.975, top: 0.31, bottom: 0.975 };
+const sandstoneWalls = [
+  { x: 0.025, y: 0.39, width: 0.032, height: 0.56 },
+  { x: 0.943, y: 0.39, width: 0.032, height: 0.56 },
+  { x: 0.055, y: 0.425, width: 0.165, height: 0.035 },
+  { x: 0.78, y: 0.425, width: 0.165, height: 0.035 },
+  { x: 0.22, y: 0.49, width: 0.035, height: 0.13 },
+  { x: 0.745, y: 0.49, width: 0.035, height: 0.13 },
+  { x: 0.055, y: 0.88, width: 0.16, height: 0.035 },
+  { x: 0.785, y: 0.88, width: 0.16, height: 0.035 },
+  { x: 0.055, y: 0.94, width: 0.19, height: 0.035 },
+  { x: 0.755, y: 0.94, width: 0.19, height: 0.035 },
+];
+const staticObstacles = [
+  ...sandstoneWalls.map((wall) => ({ ...wall, name: 'Sandstone wall', type: 'wall' })),
+  { x: 0.27, y: 0.34, width: 0.04, height: 0.09, name: 'Northwest monolith', type: 'monolith' },
+  { x: 0.69, y: 0.34, width: 0.04, height: 0.09, name: 'Northeast monolith', type: 'monolith' },
+  { x: 0.035, y: 0.64, width: 0.08, height: 0.24, name: 'West colonnade', type: 'pillar' },
+  { x: 0.885, y: 0.64, width: 0.08, height: 0.24, name: 'East colonnade', type: 'pillar' },
+  { x: 0.15, y: 0.46, width: 0.06, height: 0.12, name: 'West obelisk plinth', type: 'obelisk' },
+  { x: 0.79, y: 0.46, width: 0.06, height: 0.12, name: 'East obelisk plinth', type: 'obelisk' },
+  { x: 0.09, y: 0.64, width: 0.045, height: 0.09, name: 'Southwest obelisk plinth', type: 'obelisk' },
+  { x: 0.865, y: 0.64, width: 0.045, height: 0.09, name: 'Southeast obelisk plinth', type: 'obelisk' },
+];
+const accessiblePaths = [
+  { start: { x: 0.5, y: 0.95 }, first: { x: 0.5, y: 0.91 }, second: { x: 0.48, y: 0.86 }, end: { x: 0.5, y: 0.8 } },
+  { start: { x: 0.16, y: 0.85 }, first: { x: 0.19, y: 0.81 }, second: { x: 0.22, y: 0.77 }, end: { x: 0.24, y: 0.72 } },
+  { start: { x: 0.84, y: 0.85 }, first: { x: 0.81, y: 0.81 }, second: { x: 0.78, y: 0.77 }, end: { x: 0.76, y: 0.72 } },
+];
+
+function isCourtPositionBlocked(x, y, radius = 0) {
+  const { width, height } = scene;
+  if (width === 0 || height === 0) {
+    return true;
+  }
+  const normalizedX = x / width;
+  const normalizedY = y / height;
+  const radiusX = Math.max(0, radius) / width;
+  const radiusY = Math.max(0, radius) / height;
+  if (
+    normalizedX - radiusX < courtBounds.left
+    || normalizedX + radiusX > courtBounds.right
+    || normalizedY - radiusY < courtBounds.top
+    || normalizedY + radiusY > courtBounds.bottom
+  ) {
+    return true;
+  }
+
+  if (radius === 0) {
+    return staticObstacles.some((obstacle) => (
+      normalizedX >= obstacle.x
+      && normalizedX <= obstacle.x + obstacle.width
+      && normalizedY >= obstacle.y
+      && normalizedY <= obstacle.y + obstacle.height
+    ));
+  }
+
+  return staticObstacles.some((obstacle) => {
+    const closestX = Math.max(obstacle.x, Math.min(normalizedX, obstacle.x + obstacle.width));
+    const closestY = Math.max(obstacle.y, Math.min(normalizedY, obstacle.y + obstacle.height));
+    const dx = (normalizedX - closestX) * width;
+    const dy = (normalizedY - closestY) * height;
+    return dx * dx + dy * dy < radius * radius;
+  });
+}
+
+function resolveCourtMovement(position, delta, radius = 8) {
+  const distance = Math.max(Math.abs(delta.x), Math.abs(delta.y));
+  const stepCount = Math.max(1, Math.ceil(distance / Math.max(2, radius * 0.5)));
+  const stepX = delta.x / stepCount;
+  const stepY = delta.y / stepCount;
+  const resolved = { x: position.x, y: position.y };
+
+  for (let step = 0; step < stepCount; step += 1) {
+    const nextX = resolved.x + stepX;
+    const nextY = resolved.y + stepY;
+    if (!isCourtPositionBlocked(nextX, nextY, radius)) {
+      resolved.x = nextX;
+      resolved.y = nextY;
+      continue;
+    }
+    if (!isCourtPositionBlocked(nextX, resolved.y, radius)) {
+      resolved.x = nextX;
+    }
+    if (!isCourtPositionBlocked(resolved.x, nextY, radius)) {
+      resolved.y = nextY;
+    }
+  }
+  return resolved;
+}
+
+function drawAccessPaths() {
+  const { width, height } = scene;
+  accessiblePaths.forEach((path) => {
+    const { start, first, second, end } = Object.fromEntries(
+      Object.entries(path).map(([key, point]) => [key, { x: point.x * width, y: point.y * height }]),
+    );
+    context.beginPath();
+    context.moveTo(start.x, start.y);
+    context.bezierCurveTo(first.x, first.y, second.x, second.y, end.x, end.y);
+    context.strokeStyle = 'rgba(86, 56, 38, 0.3)';
+    context.lineWidth = Math.max(12, width * 0.11);
+    context.lineCap = 'round';
+    context.stroke();
+    context.beginPath();
+    context.moveTo(start.x, start.y);
+    context.bezierCurveTo(first.x, first.y, second.x, second.y, end.x, end.y);
+    context.strokeStyle = 'rgba(232, 193, 132, 0.34)';
+    context.lineWidth = Math.max(8, width * 0.09);
+    context.stroke();
+    context.beginPath();
+    context.moveTo(start.x, start.y);
+    context.bezierCurveTo(first.x, first.y, second.x, second.y, end.x, end.y);
+    context.strokeStyle = 'rgba(104, 69, 45, 0.35)';
+    context.lineWidth = 1;
+    context.setLineDash([3, 5]);
+    context.stroke();
+    context.setLineDash([]);
+  });
+}
+
+function drawSandstoneWalls() {
+  const { width, height } = scene;
+  sandstoneWalls.forEach((wall, index) => {
+    const x = wall.x * width;
+    const y = wall.y * height;
+    const wallWidth = wall.width * width;
+    const wallHeight = wall.height * height;
+    context.fillStyle = 'rgba(68, 45, 31, 0.25)';
+    context.fillRect(x + 2, y + 3, wallWidth, wallHeight);
+    context.fillStyle = index < 2 ? '#855d3f' : '#9a704a';
+    context.fillRect(x, y, wallWidth, wallHeight);
+    context.fillStyle = 'rgba(236, 195, 131, 0.48)';
+    context.fillRect(x, y, wallWidth, Math.max(2, wallHeight * 0.13));
+    context.fillStyle = 'rgba(83, 55, 37, 0.4)';
+    context.fillRect(x, y + wallHeight * 0.84, wallWidth, Math.max(2, wallHeight * 0.16));
+    context.strokeStyle = 'rgba(82, 54, 37, 0.35)';
+    context.lineWidth = 1;
+    const brickCount = Math.max(1, Math.floor(wallWidth / 13));
+    for (let brick = 1; brick < brickCount; brick += 1) {
+      const brickX = x + (wallWidth * brick) / brickCount;
+      context.beginPath();
+      context.moveTo(brickX, y + 1);
+      context.lineTo(brickX, y + wallHeight - 1);
+      context.stroke();
+    }
+    if (wallHeight > 18) {
+      for (let course = 1; course < 4; course += 1) {
+        const courseY = y + (wallHeight * course) / 4;
+        context.beginPath();
+        context.moveTo(x, courseY);
+        context.lineTo(x + wallWidth, courseY);
+        context.stroke();
+      }
+    }
+  });
+
+  staticObstacles.filter((obstacle) => obstacle.type === 'monolith').forEach((obstacle) => {
+    const x = obstacle.x * width;
+    const y = obstacle.y * height;
+    const blockWidth = obstacle.width * width;
+    const blockHeight = obstacle.height * height;
+    context.fillStyle = 'rgba(68, 45, 31, 0.24)';
+    context.fillRect(x + 3, y + 3, blockWidth, blockHeight);
+    context.fillStyle = '#b78a5a';
+    context.fillRect(x, y, blockWidth, blockHeight);
+    context.fillStyle = 'rgba(240, 203, 143, 0.45)';
+    context.fillRect(x, y, blockWidth, Math.max(2, blockHeight * 0.12));
+    context.fillStyle = 'rgba(90, 60, 39, 0.25)';
+    context.fillRect(x + blockWidth * 0.72, y, blockWidth * 0.28, blockHeight);
+  });
+}
+
+function getCourtCollisionMap() {
+  const { width, height } = scene;
+  const toPixels = ({ x, y, width: rectWidth, height: rectHeight, ...metadata }) => ({
+    ...metadata,
+    x: x * width,
+    y: y * height,
+    width: rectWidth * width,
+    height: rectHeight * height,
+  });
+  return {
+    coordinateSpace: 'canvas logical pixels',
+    accessibleBounds: {
+      left: courtBounds.left * width,
+      right: courtBounds.right * width,
+      top: courtBounds.top * height,
+      bottom: courtBounds.bottom * height,
+    },
+    accessiblePaths: accessiblePaths.map((path) => Object.fromEntries(
+      Object.entries(path).map(([key, point]) => [key, { x: point.x * width, y: point.y * height }]),
+    )),
+    walls: sandstoneWalls.map(toPixels),
+    obstacles: staticObstacles.filter((obstacle) => obstacle.type !== 'wall').map(toPixels),
+    activeHazards: courtComponents
+      .filter((component) => component instanceof WindingTube && component.active)
+      .map((component) => ({ name: component.name, type: 'energized-tube' })),
+  };
+}
+
+function getCourtHazardsAt(x, y) {
+  return courtComponents
+    .filter((component) => component instanceof WindingTube && component.active && component.hitTest(x, y) >= 0)
+    .map((component) => component.name);
+}
+
+window.courtCollision = Object.freeze({
+  isBlocked: isCourtPositionBlocked,
+  isAccessible: (x, y, radius = 0) => !isCourtPositionBlocked(x, y, radius),
+  move: resolveCourtMovement,
+  getMap: getCourtCollisionMap,
+  getHazardsAt: getCourtHazardsAt,
+});
+
 function drawParticles(deltaSeconds) {
   const { width, height, particles } = scene;
   for (const particle of particles) {
@@ -720,6 +935,8 @@ function render(timestamp) {
   scene.time = timestamp;
 
   drawBackground();
+  drawAccessPaths();
+  drawSandstoneWalls();
   drawPillar(scene.width * 0.29, scene.height * 0.43, scene.width * 0.038, scene.height * 0.2);
   drawPillar(scene.width * 0.71, scene.height * 0.43, scene.width * 0.038, scene.height * 0.2);
   courtComponents.filter((component) => component instanceof ObeliskComponent).slice(0, 2).forEach((component) => component.draw());

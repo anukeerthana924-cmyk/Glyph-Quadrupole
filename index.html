@@ -92,10 +92,10 @@
 
         <div class="viewport-frame">
           <div class="viewport-label"><span>COURT 01</span><span>LIVE FIELD <i></i></span></div>
-          <canvas id="game-canvas" aria-label="Interactive sandstone court. Click obelisks, four-pole controllers, quadrupole nodes, ion emitters, or winding tubes to activate them. Focus the court and use arrow keys to select a component, then Enter or Space to activate it." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space" role="application" tabindex="0">
+          <canvas id="game-canvas" aria-label="Interactive sandstone court. Sand routes are accessible; sandstone boundaries, walls, monoliths, pillar colonnades, and obelisk plinths are blocked. Click components to activate them, or focus the court and use arrow keys to select one." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space" role="application" tabindex="0">
             Your browser does not support the HTML canvas element.
           </canvas>
-          <div class="viewport-caption"><span>MONOLITH COURT / OUTER SANCTUM</span><span class="coordinates">SEQUENCE ACTIVE</span></div>
+          <div class="viewport-caption"><span>MONOLITH COURT / OUTER SANCTUM</span><span class="coordinates">OPEN ROUTES · WALLS BLOCKED</span></div>
         </div>
 
         <aside class="readout right-readout" aria-label="Shift status">
@@ -118,7 +118,7 @@
       </div>
 
       <footer class="bottom-bar">
-        <div class="operator-note"><span class="eyebrow">OPERATOR LOG</span><span data-component-status aria-live="polite">Select a court component to interact.</span></div>
+        <div class="operator-note"><span class="eyebrow">OPERATOR LOG</span><span data-component-status aria-live="polite">Collision map ready: sand routes open; stone walls and plinths block movement.</span></div>
         <div class="control-note"><span class="keycap keycap-wide">ARROWS</span><span class="control-label">SELECT</span><span class="control-spacer"></span><span class="keycap keycap-wide">ENTER</span><span class="control-label">ACTIVATE</span></div>
         <span class="build-number">GQ&nbsp; // &nbsp;v0.1.0</span>
       </footer>
