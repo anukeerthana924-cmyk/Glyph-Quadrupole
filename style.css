@@ -67,6 +67,7 @@ body {
 .viewport-frame { position: relative; min-width: 0; overflow: hidden; border: 1px solid #354346; background: #11191c; animation: rise-in .55s .06s both; }
 .viewport-frame::after { position: absolute; z-index: 1; inset: 0; border: 1px solid rgba(200, 241, 105, .09); content: ''; pointer-events: none; }
 #game-canvas { display: block; width: 100%; aspect-ratio: 1.52; }
+#game-canvas:focus-visible { outline: 2px solid var(--cyan); outline-offset: -3px; }
 .viewport-label, .viewport-caption { position: absolute; z-index: 2; right: 0; left: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; font-size: 8px; }
 .viewport-label { top: 0; color: #a4b0ab; background: linear-gradient(#101719d9, transparent); }
 .viewport-label span:last-child { display: flex; align-items: center; gap: 7px; color: var(--acid); }
@@ -174,7 +175,7 @@ body {
   .metric-value { font-size: 27px; }
   .metric-decimal { font-size: 16px; }
   .bottom-bar { min-height: 66px; flex-wrap: wrap; padding: 11px 0; gap: 10px; }
-  .operator-note { display: none; }
+  .operator-note { display: flex; flex-basis: 100%; }
   .control-note { gap: 4px; }
   .keycap { width: 19px; height: 19px; }
   .keycap-wide { width: 44px; }

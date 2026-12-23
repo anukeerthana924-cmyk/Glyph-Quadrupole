@@ -161,7 +161,7 @@ function drawPillar(x, baseY, pillarWidth, pillarHeight) {
   }
 }
 
-function drawObelisk(x, baseY, obeliskWidth, obeliskHeight, glyph, illuminated = false) {
+function drawObelisk(x, baseY, obeliskWidth, obeliskHeight, glyph, illuminated = false, activated = false) {
   const tipY = baseY - obeliskHeight;
   const shoulderY = tipY + obeliskHeight * 0.12;
   const halfWidth = obeliskWidth * 0.5;
@@ -204,7 +204,7 @@ function drawObelisk(x, baseY, obeliskWidth, obeliskHeight, glyph, illuminated =
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.font = `${Math.max(9, obeliskWidth * 0.34)}px serif`;
-  context.fillStyle = illuminated ? '#67ded1' : 'rgba(102, 65, 41, 0.7)';
+  context.fillStyle = illuminated || activated ? '#67ded1' : 'rgba(102, 65, 41, 0.7)';
   context.fillText(glyph, x, tipY + obeliskHeight * 0.56);
   context.strokeStyle = 'rgba(247, 212, 150, 0.4)';
   context.lineWidth = 1;
@@ -214,7 +214,7 @@ function drawObelisk(x, baseY, obeliskWidth, obeliskHeight, glyph, illuminated =
   context.stroke();
 }
 
-function drawTube(start, controlA, controlB, end, phase) {
+function drawTube(start, controlA, controlB, end, phase, activated = false, selected = false) {
   const { width, height, time } = scene;
   const scale = Math.max(0.62, Math.min(1, width / 700));
   const trace = () => {
@@ -222,6 +222,16 @@ function drawTube(start, controlA, controlB, end, phase) {
     context.bezierCurveTo(controlA.x, controlA.y, controlB.x, controlB.y, end.x, end.y);
   };
 
+  if (activated || selected) {
+    context.beginPath();
+    trace();
+    context.strokeStyle = activated ? 'rgba(103, 222, 209, 0.38)' : 'rgba(255, 222, 160, 0.34)';
+    context.lineWidth = 25 * scale;
+    context.shadowColor = activated ? '#67ded1' : '#f0d195';
+    context.shadowBlur = 12;
+    context.stroke();
+    context.shadowBlur = 0;
+  }
   context.beginPath();
   trace();
   context.lineCap = 'round';
@@ -265,9 +275,9 @@ function drawTube(start, controlA, controlB, end, phase) {
   const dotY = inverse ** 3 * start.y + 3 * inverse ** 2 * flow * controlA.y + 3 * inverse * flow ** 2 * controlB.y + flow ** 3 * end.y;
   context.beginPath();
   context.arc(dotX, dotY, 2.4 * scale, 0, Math.PI * 2);
-  context.fillStyle = '#75e2d0';
-  context.shadowColor = '#75e2d0';
-  context.shadowBlur = 9;
+  context.fillStyle = activated ? '#a4fff0' : '#75e2d0';
+  context.shadowColor = activated ? '#a4fff0' : '#75e2d0';
+  context.shadowBlur = activated ? 13 : 9;
   context.fill();
   context.shadowBlur = 0;
 }
@@ -381,6 +391,315 @@ function drawCourt() {
   context.fillText('GQ', centerX, centerY - radiusY * 0.08);
 }
 
+function drawSelectionHalo(x, y, radius, active) {
+  context.beginPath();
+  context.arc(x, y, radius, 0, Math.PI * 2);
+  context.strokeStyle = active ? 'rgba(103, 222, 209, 0.9)' : 'rgba(255, 222, 160, 0.9)';
+  context.lineWidth = 1.5;
+  context.setLineDash([3, 3]);
+  context.stroke();
+  context.setLineDash([]);
+}
+
+class CourtComponent {
+  constructor(name) {
+    this.name = name;
+    this.selected = false;
+    this.active = false;
+  }
+
+  hitTest() {
+    return -1;
+  }
+
+  toggle() {
+    this.active = !this.active;
+    return `${this.name} ${this.active ? 'activated' : 'deactivated'}.`;
+  }
+}
+
+class ObeliskComponent extends CourtComponent {
+  constructor(name, x, baseY, width, height, glyph, illuminated = false) {
+    super(name);
+    this.x = x;
+    this.baseY = baseY;
+    this.width = width;
+    this.height = height;
+    this.glyph = glyph;
+    this.illuminated = illuminated;
+  }
+
+  hitTest(x, y) {
+    const centerX = this.x * scene.width;
+    const baseY = this.baseY * scene.height;
+    const centerY = baseY - this.height * scene.height * 0.52;
+    const hitRadius = Math.max(14, this.width * scene.width * 1.15, this.height * scene.height * 0.2);
+    return Math.hypot(x - centerX, y - centerY) <= hitRadius ? 0 : -1;
+  }
+
+  draw() {
+    const x = this.x * scene.width;
+    const baseY = this.baseY * scene.height;
+    const obeliskWidth = this.width * scene.width;
+    const obeliskHeight = this.height * scene.height;
+    const centerY = baseY - obeliskHeight * 0.52;
+    if (this.selected || this.active) {
+      drawSelectionHalo(x, centerY, Math.max(13, obeliskWidth * 0.85), this.active);
+    }
+    drawObelisk(x, baseY, obeliskWidth, obeliskHeight, this.glyph, this.illuminated, this.active);
+    if (this.active) {
+      context.fillStyle = '#67ded1';
+      context.font = '7px monospace';
+      context.textAlign = 'center';
+      context.fillText('ON', x, baseY + 9);
+    }
+  }
+}
+
+class FieldController extends CourtComponent {
+  constructor() {
+    super('Four-pole field controller');
+    this.poles = Array.from({ length: 4 }, () => false);
+  }
+
+  positions() {
+    const centerX = scene.width * 0.5;
+    const centerY = scene.height * 0.68;
+    const radiusX = Math.min(scene.width * 0.285, scene.height * 0.43);
+    const radiusY = scene.height * 0.255;
+    return [
+      { x: centerX, y: centerY - radiusY * 0.72, label: 'N' },
+      { x: centerX + radiusX * 0.77, y: centerY - radiusY * 0.04, label: 'E' },
+      { x: centerX, y: centerY + radiusY * 0.62, label: 'S' },
+      { x: centerX - radiusX * 0.77, y: centerY - radiusY * 0.04, label: 'W' },
+    ];
+  }
+
+  hitTest(x, y) {
+    const hitRadius = Math.max(13, scene.width * 0.025);
+    return this.positions().findIndex((pole) => Math.hypot(x - pole.x, y - pole.y) <= hitRadius);
+  }
+
+  toggle(poleIndex) {
+    this.poles[poleIndex] = !this.poles[poleIndex];
+    const pole = this.positions()[poleIndex];
+    const activeCount = this.poles.filter(Boolean).length;
+    this.active = activeCount === this.poles.length;
+    return `${this.name}: ${pole.label} pole ${this.poles[poleIndex] ? 'energized' : 'disconnected'} (${activeCount}/4 active).`;
+  }
+
+  draw() {
+    const scale = Math.max(0.65, Math.min(1, scene.width / 700));
+    this.positions().forEach((pole, index) => {
+      const active = this.poles[index];
+      const selected = this.selected && selectedComponentPart === index;
+      const baseWidth = 16 * scale;
+      const shaftHeight = 24 * scale;
+      context.fillStyle = 'rgba(70, 47, 32, 0.28)';
+      context.beginPath();
+      context.ellipse(pole.x + 2, pole.y + 2, baseWidth * 0.9, baseWidth * 0.3, 0, 0, Math.PI * 2);
+      context.fill();
+      context.fillStyle = '#76543a';
+      context.fillRect(pole.x - baseWidth / 2, pole.y - 5 * scale, baseWidth, 6 * scale);
+      context.fillStyle = '#d7ad76';
+      context.fillRect(pole.x - baseWidth * 0.36, pole.y - 9 * scale, baseWidth * 0.72, 5 * scale);
+      context.fillStyle = '#805a3b';
+      context.fillRect(pole.x - 2.4 * scale, pole.y - shaftHeight, 4.8 * scale, shaftHeight - 8 * scale);
+      context.fillStyle = active ? '#8df3df' : '#a87d51';
+      context.shadowColor = active ? '#67ded1' : 'transparent';
+      context.shadowBlur = active ? 12 : 0;
+      context.beginPath();
+      context.arc(pole.x, pole.y - shaftHeight, 3.2 * scale, 0, Math.PI * 2);
+      context.fill();
+      context.shadowBlur = 0;
+      context.fillStyle = active ? '#73e4d1' : '#ecd09a';
+      context.font = `500 ${Math.max(6, 7 * scale)}px monospace`;
+      context.textAlign = 'center';
+      context.fillText(pole.label, pole.x, pole.y + 12 * scale);
+      if (selected || active) {
+        drawSelectionHalo(pole.x, pole.y - shaftHeight, 8 * scale, active);
+      }
+    });
+  }
+}
+
+class QuadrupoleNetwork extends CourtComponent {
+  constructor() {
+    super('Two-node quadrupole network');
+    this.nodes = [false, false];
+  }
+
+  positions() {
+    const centerX = scene.width * 0.5;
+    const centerY = scene.height * 0.68 - scene.height * 0.02;
+    const radiusX = Math.min(scene.width * 0.285, scene.height * 0.43);
+    return [
+      { x: centerX - radiusX * 0.29, y: centerY, label: 'N1' },
+      { x: centerX + radiusX * 0.29, y: centerY, label: 'N2' },
+    ];
+  }
+
+  hitTest(x, y) {
+    const hitRadius = Math.max(14, scene.width * 0.025);
+    return this.positions().findIndex((node) => Math.hypot(x - node.x, y - node.y) <= hitRadius);
+  }
+
+  toggle(nodeIndex) {
+    this.nodes[nodeIndex] = !this.nodes[nodeIndex];
+    this.active = this.nodes.every(Boolean);
+    const label = nodeIndex === 0 ? 'Node one' : 'Node two';
+    const connection = this.active ? ' Both nodes linked.' : '';
+    return `${this.name}: ${label.toLowerCase()} ${this.nodes[nodeIndex] ? 'aligned' : 'disengaged'}.${connection}`;
+  }
+
+  draw() {
+    const [first, second] = this.positions();
+    const scale = Math.max(0.65, Math.min(1, scene.width / 700));
+    const midpoint = (first.x + second.x) * 0.5;
+    context.beginPath();
+    context.moveTo(first.x, first.y);
+    context.bezierCurveTo(midpoint - 8 * scale, first.y - 9 * scale, midpoint + 8 * scale, second.y + 9 * scale, second.x, second.y);
+    context.strokeStyle = this.active ? 'rgba(103, 222, 209, 0.85)' : 'rgba(99, 69, 45, 0.8)';
+    context.lineWidth = this.active ? 3 * scale : 2 * scale;
+    context.shadowColor = this.active ? '#67ded1' : 'transparent';
+    context.shadowBlur = this.active ? 10 : 0;
+    context.stroke();
+    context.shadowBlur = 0;
+
+    this.positions().forEach((node, index) => {
+      const active = this.nodes[index];
+      context.beginPath();
+      context.arc(node.x, node.y, 7 * scale, 0, Math.PI * 2);
+      context.fillStyle = active ? '#67ded1' : '#805b3d';
+      context.fill();
+      context.strokeStyle = active ? '#d2fff3' : '#e1bc83';
+      context.lineWidth = 1.5 * scale;
+      context.stroke();
+      context.fillStyle = active ? '#183b35' : '#f0d195';
+      context.font = `500 ${Math.max(6, 6.5 * scale)}px monospace`;
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(index === 0 ? '1' : '2', node.x, node.y);
+      if ((this.selected && selectedComponentPart === index) || active) {
+        drawSelectionHalo(node.x, node.y, 11 * scale, active);
+      }
+    });
+  }
+}
+
+class IonEmitter extends CourtComponent {
+  constructor() {
+    super('Ion emitter');
+    this.x = 0.3;
+    this.y = 0.88;
+  }
+
+  position() {
+    return { x: scene.width * this.x, y: scene.height * this.y };
+  }
+
+  hitTest(x, y) {
+    const position = this.position();
+    return Math.hypot(x - position.x, y - position.y) <= Math.max(16, scene.width * 0.04) ? 0 : -1;
+  }
+
+  draw() {
+    const { x, y } = this.position();
+    const scale = Math.max(0.65, Math.min(1, scene.width / 700));
+    const targetX = scene.width * 0.42;
+    const targetY = scene.height * 0.74;
+    if (this.active) {
+      const pulse = 0.65 + (Math.sin(scene.time * 0.012) + 1) * 0.12;
+      context.beginPath();
+      context.moveTo(x + 5 * scale, y - 10 * scale);
+      context.lineTo(targetX, targetY);
+      context.lineTo(x + 10 * scale, y - 5 * scale);
+      context.closePath();
+      context.fillStyle = `rgba(103, 222, 209, ${pulse * 0.2})`;
+      context.fill();
+      context.strokeStyle = 'rgba(141, 243, 223, 0.75)';
+      context.lineWidth = 1.5 * scale;
+      context.beginPath();
+      context.moveTo(x + 7 * scale, y - 8 * scale);
+      context.lineTo(targetX, targetY);
+      context.stroke();
+      const travel = (scene.time * 0.0004) % 1;
+      context.beginPath();
+      context.arc(x + (targetX - x) * travel, y - 8 * scale + (targetY - y + 8 * scale) * travel, 2.5 * scale, 0, Math.PI * 2);
+      context.fillStyle = '#b7fff1';
+      context.shadowColor = '#67ded1';
+      context.shadowBlur = 9;
+      context.fill();
+      context.shadowBlur = 0;
+    }
+    context.fillStyle = '#725139';
+    context.beginPath();
+    context.ellipse(x, y + 4 * scale, 14 * scale, 5 * scale, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#c99a63';
+    context.fillRect(x - 9 * scale, y - 5 * scale, 18 * scale, 8 * scale);
+    context.fillStyle = '#805a3b';
+    context.save();
+    context.translate(x, y - 5 * scale);
+    context.rotate(-Math.PI / 5);
+    context.fillRect(-3 * scale, -15 * scale, 6 * scale, 13 * scale);
+    context.fillStyle = this.active ? '#8df3df' : '#e1bc83';
+    context.beginPath();
+    context.arc(0, -15 * scale, 4 * scale, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+    if (this.selected || this.active) {
+      drawSelectionHalo(x, y - 5 * scale, 18 * scale, this.active);
+    }
+  }
+}
+
+class WindingTube extends CourtComponent {
+  constructor(name, points, phase) {
+    super(name);
+    this.points = points;
+    this.phase = phase;
+  }
+
+  screenPoints() {
+    return this.points.map(({ x, y }) => ({ x: x * scene.width, y: y * scene.height }));
+  }
+
+  hitTest(x, y) {
+    const points = this.screenPoints();
+    for (let step = 0; step <= 40; step += 1) {
+      const t = step / 40;
+      const inverse = 1 - t;
+      const pointX = inverse ** 3 * points[0].x + 3 * inverse ** 2 * t * points[1].x + 3 * inverse * t ** 2 * points[2].x + t ** 3 * points[3].x;
+      const pointY = inverse ** 3 * points[0].y + 3 * inverse ** 2 * t * points[1].y + 3 * inverse * t ** 2 * points[2].y + t ** 3 * points[3].y;
+      if (Math.hypot(x - pointX, y - pointY) <= Math.max(9, scene.width * 0.016)) {
+        return 0;
+      }
+    }
+    return -1;
+  }
+
+  draw() {
+    const [start, controlA, controlB, end] = this.screenPoints();
+    drawTube(start, controlA, controlB, end, this.phase, this.active, this.selected);
+  }
+}
+
+let selectedComponentPart = 0;
+const courtComponents = [
+  new ObeliskComponent('West obelisk', 0.18, 0.58, 0.055, 0.24, '◇'),
+  new ObeliskComponent('East obelisk', 0.82, 0.58, 0.055, 0.24, '△', true),
+  new ObeliskComponent('Southwest obelisk', 0.11, 0.73, 0.04, 0.17, '✧', true),
+  new ObeliskComponent('Southeast obelisk', 0.89, 0.73, 0.04, 0.17, '⌖'),
+  new FieldController(),
+  new QuadrupoleNetwork(),
+  new IonEmitter(),
+  new WindingTube('North winding tube', [{ x: 0.5, y: 0.53 }, { x: 0.42, y: 0.37 }, { x: 0.25, y: 0.4 }, { x: 0.18, y: 0.57 }], 0),
+  new WindingTube('East winding tube', [{ x: 0.63, y: 0.66 }, { x: 0.76, y: 0.57 }, { x: 0.82, y: 0.47 }, { x: 0.82, y: 0.57 }], 0.23),
+  new WindingTube('South winding tube', [{ x: 0.5, y: 0.78 }, { x: 0.62, y: 0.93 }, { x: 0.74, y: 0.85 }, { x: 0.86, y: 0.79 }], 0.46),
+  new WindingTube('West winding tube', [{ x: 0.37, y: 0.66 }, { x: 0.24, y: 0.74 }, { x: 0.18, y: 0.73 }, { x: 0.1, y: 0.77 }], 0.69),
+];
+
 function drawParticles(deltaSeconds) {
   const { width, height, particles } = scene;
   for (const particle of particles) {
@@ -403,23 +722,14 @@ function render(timestamp) {
   drawBackground();
   drawPillar(scene.width * 0.29, scene.height * 0.43, scene.width * 0.038, scene.height * 0.2);
   drawPillar(scene.width * 0.71, scene.height * 0.43, scene.width * 0.038, scene.height * 0.2);
-  drawObelisk(scene.width * 0.18, scene.height * 0.58, scene.width * 0.055, scene.height * 0.24, '◇');
-  drawObelisk(scene.width * 0.82, scene.height * 0.58, scene.width * 0.055, scene.height * 0.24, '△', true);
-
-  const centerX = scene.width * 0.5;
-  const centerY = scene.height * 0.68;
-  const routes = [
-    { start: { x: centerX, y: centerY - scene.height * 0.15 }, a: { x: centerX - scene.width * 0.08, y: centerY - scene.height * 0.31 }, b: { x: scene.width * 0.25, y: scene.height * 0.4 }, end: { x: scene.width * 0.18, y: scene.height * 0.57 } },
-    { start: { x: centerX + scene.width * 0.13, y: centerY - scene.height * 0.02 }, a: { x: scene.width * 0.76, y: centerY - scene.height * 0.11 }, b: { x: scene.width * 0.82, y: scene.height * 0.47 }, end: { x: scene.width * 0.82, y: scene.height * 0.57 } },
-    { start: { x: centerX, y: centerY + scene.height * 0.1 }, a: { x: centerX + scene.width * 0.12, y: centerY + scene.height * 0.25 }, b: { x: scene.width * 0.74, y: scene.height * 0.85 }, end: { x: scene.width * 0.86, y: scene.height * 0.79 } },
-    { start: { x: centerX - scene.width * 0.13, y: centerY - scene.height * 0.02 }, a: { x: scene.width * 0.24, y: centerY + scene.height * 0.06 }, b: { x: scene.width * 0.18, y: scene.height * 0.73 }, end: { x: scene.width * 0.1, y: scene.height * 0.77 } },
-  ];
-  routes.forEach((route, index) => drawTube(route.start, route.a, route.b, route.end, index * 0.23));
+  courtComponents.filter((component) => component instanceof ObeliskComponent).slice(0, 2).forEach((component) => component.draw());
+  courtComponents.filter((component) => component instanceof WindingTube).forEach((component) => component.draw());
   drawCourt();
   drawPillar(scene.width * 0.075, scene.height * 0.88, scene.width * 0.105, scene.height * 0.49);
   drawPillar(scene.width * 0.925, scene.height * 0.88, scene.width * 0.105, scene.height * 0.49);
-  drawObelisk(scene.width * 0.11, scene.height * 0.73, scene.width * 0.04, scene.height * 0.17, '✧', true);
-  drawObelisk(scene.width * 0.89, scene.height * 0.73, scene.width * 0.04, scene.height * 0.17, '⌖');
+  courtComponents.filter((component) => component instanceof ObeliskComponent).slice(2).forEach((component) => component.draw());
+  courtComponents.filter((component) => component instanceof FieldController || component instanceof QuadrupoleNetwork || component instanceof IonEmitter)
+    .forEach((component) => component.draw());
   drawParticles(deltaSeconds);
   requestAnimationFrame(render);
 }
@@ -427,10 +737,93 @@ function render(timestamp) {
 const menuScreen = document.querySelector('#menu-screen');
 const gameScreen = document.querySelector('#game-screen');
 const activeLevel = document.querySelector('#active-level');
+const componentStatus = document.querySelector('[data-component-status]');
 const levelNames = {
   1: 'MATCH THE GLYPHS',
   2: 'HOLD THE PATTERN',
 };
+let selectedComponentIndex = -1;
+
+function selectComponent(index, part = 0) {
+  courtComponents.forEach((component, componentIndex) => {
+    component.selected = componentIndex === index;
+  });
+  selectedComponentIndex = index;
+  selectedComponentPart = part;
+}
+
+function activateComponent(index, part = 0) {
+  const component = courtComponents[index];
+  if (!component) {
+    return;
+  }
+  selectComponent(index, part);
+  componentStatus.textContent = component.toggle(part);
+}
+
+function interactAt(x, y) {
+  for (const tubesOnly of [false, true]) {
+    for (let index = courtComponents.length - 1; index >= 0; index -= 1) {
+      const component = courtComponents[index];
+      if ((component instanceof WindingTube) !== tubesOnly) {
+        continue;
+      }
+      const part = component.hitTest(x, y);
+      if (part >= 0) {
+        activateComponent(index, part);
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+canvas.addEventListener('click', (event) => {
+  const bounds = canvas.getBoundingClientRect();
+  interactAt(event.clientX - bounds.left, event.clientY - bounds.top);
+});
+
+canvas.addEventListener('pointermove', (event) => {
+  const bounds = canvas.getBoundingClientRect();
+  let hoveringComponent = false;
+  for (const tubesOnly of [false, true]) {
+    for (let index = courtComponents.length - 1; index >= 0; index -= 1) {
+      const component = courtComponents[index];
+      if ((component instanceof WindingTube) === tubesOnly && component.hitTest(event.clientX - bounds.left, event.clientY - bounds.top) >= 0) {
+        hoveringComponent = true;
+        break;
+      }
+    }
+    if (hoveringComponent) {
+      break;
+    }
+  }
+  canvas.style.cursor = hoveringComponent ? 'pointer' : 'default';
+});
+
+canvas.addEventListener('keydown', (event) => {
+  const navigationKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+  if (navigationKeys.includes(event.key)) {
+    event.preventDefault();
+    const direction = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
+    const start = selectedComponentIndex < 0 ? (direction > 0 ? -1 : 0) : selectedComponentIndex;
+    const next = (start + direction + courtComponents.length) % courtComponents.length;
+    selectComponent(next);
+    componentStatus.textContent = `${courtComponents[next].name} selected. Press Enter or Space to activate.`;
+    return;
+  }
+  if (event.key === ' ') {
+    event.preventDefault();
+    if (selectedComponentIndex >= 0) {
+      activateComponent(selectedComponentIndex, selectedComponentPart);
+    }
+    return;
+  }
+  if (event.key === 'Enter' && selectedComponentIndex >= 0) {
+    event.preventDefault();
+    activateComponent(selectedComponentIndex, selectedComponentPart);
+  }
+});
 
 function startLevel(level) {
   activeLevel.textContent = `LEVEL ${String(level).padStart(2, '0')} · ${levelNames[level]}`;

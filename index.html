@@ -92,7 +92,7 @@
 
         <div class="viewport-frame">
           <div class="viewport-label"><span>COURT 01</span><span>LIVE FIELD <i></i></span></div>
-          <canvas id="game-canvas" aria-label="Sandstone monolith court with pillars, obelisks, winding tubes, and an interactive glyph dais" role="img">
+          <canvas id="game-canvas" aria-label="Interactive sandstone court. Click obelisks, four-pole controllers, quadrupole nodes, ion emitters, or winding tubes to activate them. Focus the court and use arrow keys to select a component, then Enter or Space to activate it." aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Enter Space" role="application" tabindex="0">
             Your browser does not support the HTML canvas element.
           </canvas>
           <div class="viewport-caption"><span>MONOLITH COURT / OUTER SANCTUM</span><span class="coordinates">SEQUENCE ACTIVE</span></div>
@@ -118,8 +118,8 @@
       </div>
 
       <footer class="bottom-bar">
-        <div class="operator-note"><span class="eyebrow">OPERATOR LOG</span><span>Reactor awaiting manual calibration.</span></div>
-        <div class="control-note"><span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span><span class="control-label">MOVE</span><span class="control-spacer"></span><span class="keycap keycap-wide">SPACE</span><span class="control-label">DISCHARGE</span></div>
+        <div class="operator-note"><span class="eyebrow">OPERATOR LOG</span><span data-component-status aria-live="polite">Select a court component to interact.</span></div>
+        <div class="control-note"><span class="keycap keycap-wide">ARROWS</span><span class="control-label">SELECT</span><span class="control-spacer"></span><span class="keycap keycap-wide">ENTER</span><span class="control-label">ACTIVATE</span></div>
         <span class="build-number">GQ&nbsp; // &nbsp;v0.1.0</span>
       </footer>
     </section>
