@@ -174,6 +174,39 @@ function render(timestamp) {
   requestAnimationFrame(render);
 }
 
+const menuScreen = document.querySelector('#menu-screen');
+const gameScreen = document.querySelector('#game-screen');
+const activeLevel = document.querySelector('#active-level');
+const levelNames = {
+  1: 'MATCH THE GLYPHS',
+  2: 'HOLD THE PATTERN',
+};
+
+function startLevel(level) {
+  activeLevel.textContent = `LEVEL ${String(level).padStart(2, '0')} · ${levelNames[level]}`;
+  menuScreen.hidden = true;
+  gameScreen.hidden = false;
+  resizeCanvas();
+  gameScreen.querySelector('[data-menu-link]').focus();
+}
+
+function showMenu() {
+  gameScreen.hidden = true;
+  menuScreen.hidden = false;
+  menuScreen.querySelector('[data-start-game]').focus();
+}
+
+document.querySelector('[data-start-game]').addEventListener('click', () => startLevel(1));
+document.querySelectorAll('[data-level]').forEach((button) => {
+  button.addEventListener('click', () => startLevel(Number(button.dataset.level)));
+});
+document.querySelectorAll('[data-menu-link]').forEach((link) => {
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    showMenu();
+  });
+});
+
 const resizeObserver = new ResizeObserver(resizeCanvas);
 resizeObserver.observe(canvas);
 window.addEventListener('resize', resizeCanvas);

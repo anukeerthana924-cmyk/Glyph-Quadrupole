@@ -92,6 +92,51 @@ body {
 .control-spacer { width: 13px; }
 .build-number { color: #566366; font-size: 8px; }
 
+.menu-screen { display: flex; min-height: calc(100vh - 152px); padding: 48px 0 25px; flex: 1; flex-direction: column; justify-content: center; }
+.menu-hero { position: relative; padding: 18px 0 34px; border-bottom: 1px solid var(--line); }
+.menu-hero::before { position: absolute; top: 20px; right: 7%; width: 170px; height: 170px; border: 1px solid rgba(98, 217, 212, .1); border-radius: 50%; box-shadow: 0 0 0 26px rgba(98, 217, 212, .025), 0 0 0 52px rgba(98, 217, 212, .018); content: ''; pointer-events: none; }
+.menu-hero > .eyebrow, .section-heading .eyebrow { color: var(--cyan); }
+.menu-hero h1 { position: relative; margin: 13px 0 8px; font-family: var(--display); font-size: clamp(56px, 8vw, 94px); font-weight: 600; line-height: .96; letter-spacing: -.8px; }
+.menu-hero h1 span { color: var(--acid); }
+.menu-hero > p { max-width: 470px; margin: 15px 0 23px; color: #9aa8a5; font-size: 14px; line-height: 1.65; }
+.primary-button { display: inline-flex; min-width: 166px; min-height: 48px; align-items: center; justify-content: space-between; gap: 30px; padding: 0 16px; border: 1px solid var(--acid); color: var(--page); background: var(--acid); font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer; transition: background .18s ease, color .18s ease, transform .18s ease; }
+.primary-button:hover { transform: translateY(-2px); color: var(--acid); background: transparent; }
+.primary-button:focus-visible, .level-card:focus-visible, .back-button:focus-visible, .wordmark:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
+.button-arrow { font-size: 19px; line-height: 1; }
+.hero-index { display: flex; align-items: center; gap: 10px; margin-top: 28px; color: #73817f; font: 8px var(--mono); letter-spacing: 1px; }
+.hero-index > span:first-child { color: var(--acid); }
+.index-line { width: 32px; height: 1px; background: #43504e; }
+.level-section { padding-top: 30px; }
+.section-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 15px; }
+.section-heading h2 { margin: 5px 0 0; font-family: var(--display); font-size: 27px; font-weight: 500; }
+.level-count { padding-bottom: 4px; color: #71807d; font: 8px var(--mono); letter-spacing: .8px; }
+.level-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.level-card { display: flex; min-height: 214px; padding: 16px 18px; flex-direction: column; align-items: flex-start; border: 1px solid var(--line); text-align: left; color: var(--text); background: rgba(21, 29, 32, .82); cursor: pointer; transition: border-color .2s ease, background .2s ease, transform .2s ease; }
+.level-card:hover { transform: translateY(-3px); border-color: rgba(98, 217, 212, .65); background: #182326; }
+.level-card-top { display: flex; width: 100%; align-items: center; justify-content: space-between; color: #a7b3ae; font: 8px var(--mono); letter-spacing: .8px; }
+.level-status { color: var(--cyan); }
+.level-glyph { display: grid; width: 34px; height: 34px; margin: 13px 0 8px; place-items: center; border: 1px solid rgba(98, 217, 212, .3); color: var(--cyan); font-size: 20px; }
+.glyph-two { border-color: rgba(200, 241, 105, .35); color: var(--acid); }
+.level-title { font-family: var(--display); font-size: 23px; font-weight: 600; }
+.level-description { max-width: 390px; margin-top: 5px; color: #899794; font-size: 11px; line-height: 1.55; }
+.level-action { display: flex; width: 100%; justify-content: space-between; margin-top: auto; padding-top: 14px; color: var(--acid); font: 8px var(--mono); letter-spacing: .8px; }
+.level-action span { font-size: 14px; line-height: 8px; }
+.menu-footnote { display: flex; align-items: center; gap: 8px; margin: 22px 0 0; color: #667471; font: 8px var(--mono); letter-spacing: .7px; }
+.menu-footnote .state-light { width: 5px; height: 5px; }
+.menu-footnote > span:nth-child(2) { color: var(--acid); }
+
+.menu-screen[hidden], .game-screen[hidden] { display: none; }
+.active-level-bar { display: flex; min-height: 46px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.back-button { display: inline-flex; align-items: center; gap: 8px; padding: 8px 0; border: 0; color: #98a6a2; background: transparent; font: 8px var(--mono); letter-spacing: .8px; cursor: pointer; }
+.back-button:hover { color: var(--acid); }
+.back-button span { font-size: 14px; }
+.active-level, .live-indicator { color: #aab6b0; font: 8px var(--mono); letter-spacing: .8px; }
+.active-level span { padding: 0 4px; color: var(--acid); }
+.live-indicator { display: flex; align-items: center; gap: 7px; color: var(--acid); }
+.live-indicator i { width: 5px; height: 5px; border-radius: 50%; background: var(--acid); box-shadow: 0 0 9px rgba(200, 241, 105, .6); }
+.game-screen .game-layout { min-height: 0; padding: 26px 0; }
+.game-screen .bottom-bar { min-height: 66px; }
+
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fill-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
@@ -106,6 +151,19 @@ body {
   .game-shell { padding: 0 16px; }
   .topbar { height: 62px; }
   .build-label { display: none; }
+  .menu-screen { min-height: calc(100vh - 128px); padding: 32px 0 20px; }
+  .menu-hero { padding: 15px 0 25px; }
+  .menu-hero::before { top: 24px; right: 0; width: 90px; height: 90px; box-shadow: 0 0 0 16px rgba(98, 217, 212, .025), 0 0 0 32px rgba(98, 217, 212, .018); }
+  .menu-hero h1 { max-width: 400px; font-size: clamp(50px, 15vw, 72px); }
+  .menu-hero > p { max-width: 350px; font-size: 12px; }
+  .level-section { padding-top: 23px; }
+  .level-grid { grid-template-columns: 1fr; gap: 10px; }
+  .level-card { min-height: 190px; }
+  .menu-footnote { font-size: 7px; }
+  .active-level-bar { min-height: 42px; }
+  .active-level { font-size: 7px; }
+  .live-indicator { font-size: 7px; }
+  .game-screen .game-layout { padding: 20px 0; }
   .game-layout { display: flex; align-items: stretch; padding: 20px 0; flex-direction: column; gap: 12px; }
   .viewport-frame { order: 0; }
   #game-canvas { aspect-ratio: 1.05; }
