@@ -717,13 +717,22 @@ const staticObstacles = [
   ...sandstoneWalls.map((wall) => ({ ...wall, name: 'Sandstone wall', type: 'wall' })),
   { x: 0.27, y: 0.34, width: 0.04, height: 0.09, name: 'Northwest monolith', type: 'monolith' },
   { x: 0.69, y: 0.34, width: 0.04, height: 0.09, name: 'Northeast monolith', type: 'monolith' },
-  { x: 0.025, y: 0.43, width: 0.103, height: 0.45, name: 'West colonnade', type: 'pillar' },
-  { x: 0.872, y: 0.43, width: 0.103, height: 0.45, name: 'East colonnade', type: 'pillar' },
+  { x: 0.035, y: 0.64, width: 0.08, height: 0.24, name: 'West colonnade', type: 'pillar' },
+  { x: 0.885, y: 0.64, width: 0.08, height: 0.24, name: 'East colonnade', type: 'pillar' },
   { x: 0.15, y: 0.46, width: 0.06, height: 0.12, name: 'West obelisk plinth', type: 'obelisk' },
   { x: 0.79, y: 0.46, width: 0.06, height: 0.12, name: 'East obelisk plinth', type: 'obelisk' },
   { x: 0.09, y: 0.64, width: 0.045, height: 0.09, name: 'Southwest obelisk plinth', type: 'obelisk' },
   { x: 0.865, y: 0.64, width: 0.045, height: 0.09, name: 'Southeast obelisk plinth', type: 'obelisk' },
 ];
+const unstableFloorTiles = Array.from({ length: 8 }, (_, index) => ({
+  id: index + 1,
+  x: [0.34, 0.41, 0.59, 0.66][index % 4],
+  y: index < 4 ? 0.74 : 0.8,
+  width: 0.07,
+  height: 0.05,
+  steppedAt: null,
+  collapsed: false,
+}));
 const accessiblePaths = [
   { start: { x: 0.5, y: 0.95 }, first: { x: 0.5, y: 0.91 }, second: { x: 0.48, y: 0.86 }, end: { x: 0.5, y: 0.8 } },
   { start: { x: 0.16, y: 0.85 }, first: { x: 0.19, y: 0.81 }, second: { x: 0.22, y: 0.77 }, end: { x: 0.24, y: 0.72 } },
@@ -749,21 +758,25 @@ function isCourtPositionBlocked(x, y, radius = 0) {
   }
 
   if (radius === 0) {
-    return staticObstacles.some((obstacle) => (
+    const overlapsRectangle = (obstacle) => (
       normalizedX >= obstacle.x
       && normalizedX <= obstacle.x + obstacle.width
       && normalizedY >= obstacle.y
       && normalizedY <= obstacle.y + obstacle.height
-    ));
+    );
+    return staticObstacles.some(overlapsRectangle)
+      || unstableFloorTiles.some((tile) => tile.collapsed && overlapsRectangle(tile));
   }
 
-  return staticObstacles.some((obstacle) => {
+  const circleOverlapsRectangle = (obstacle) => {
     const closestX = Math.max(obstacle.x, Math.min(normalizedX, obstacle.x + obstacle.width));
     const closestY = Math.max(obstacle.y, Math.min(normalizedY, obstacle.y + obstacle.height));
     const dx = (normalizedX - closestX) * width;
     const dy = (normalizedY - closestY) * height;
     return dx * dx + dy * dy < radius * radius;
-  });
+  };
+  return staticObstacles.some(circleOverlapsRectangle)
+    || unstableFloorTiles.some((tile) => tile.collapsed && circleOverlapsRectangle(tile));
 }
 
 function resolveCourtMovement(position, delta, radius = 8) {
@@ -917,6 +930,118 @@ class CourtPlayer {
 const player = new CourtPlayer();
 const movementKeys = new Set();
 
+function resetUnstableFloorTiles() {
+  unstableFloorTiles.forEach((tile) => {
+    tile.steppedAt = null;
+    tile.collapsed = false;
+  });
+}
+
+function isPlayerOverFloorTile(tile) {
+  const x = player.x * scene.width;
+  const y = player.y * scene.height;
+  const left = tile.x * scene.width;
+  const top = tile.y * scene.height;
+  const closestX = Math.max(left, Math.min(x, left + tile.width * scene.width));
+  const closestY = Math.max(top, Math.min(y, top + tile.height * scene.height));
+  return Math.hypot(x - closestX, y - closestY) <= player.radius;
+}
+
+function findNearestSafePlayerPosition(position) {
+  const maxDistance = Math.max(scene.width, scene.height);
+  for (let distance = 4; distance <= maxDistance; distance += 4) {
+    for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 12) {
+      const candidate = {
+        x: position.x + Math.cos(angle) * distance,
+        y: position.y + Math.sin(angle) * distance,
+      };
+      if (!isCourtPositionBlocked(candidate.x, candidate.y, player.radius)) {
+        return candidate;
+      }
+    }
+  }
+  return { x: scene.width * 0.5, y: scene.height * 0.91 };
+}
+
+function updateUnstableFloorTiles(timestamp) {
+  unstableFloorTiles.forEach((tile) => {
+    if (tile.collapsed) {
+      return;
+    }
+    if (tile.steppedAt === null && isPlayerOverFloorTile(tile)) {
+      tile.steppedAt = timestamp;
+      componentStatus.textContent = `Unstable floor tile ${tile.id}: collapse in 2 seconds.`;
+    }
+    if (tile.steppedAt !== null && timestamp - tile.steppedAt >= 2000) {
+      tile.collapsed = true;
+      if (isPlayerOverFloorTile(tile)) {
+        const safePosition = findNearestSafePlayerPosition({ x: player.x * scene.width, y: player.y * scene.height });
+        player.x = safePosition.x / scene.width;
+        player.y = safePosition.y / scene.height;
+      }
+      componentStatus.textContent = `Unstable floor tile ${tile.id} collapsed. Keep moving.`;
+    }
+  });
+}
+
+function drawUnstableFloorTiles() {
+  unstableFloorTiles.forEach((tile) => {
+    const x = tile.x * scene.width;
+    const y = tile.y * scene.height;
+    const width = tile.width * scene.width;
+    const height = tile.height * scene.height;
+    const elapsed = tile.steppedAt === null ? 0 : scene.time - tile.steppedAt;
+    const remaining = Math.max(0, 2000 - elapsed);
+    const warning = tile.steppedAt !== null && !tile.collapsed;
+    const pulse = warning ? 0.55 + (Math.sin(scene.time * 0.018) + 1) * 0.2 : 0.24;
+
+    context.save();
+    if (tile.collapsed) {
+      context.fillStyle = 'rgba(42, 32, 25, 0.84)';
+      context.fillRect(x, y, width, height);
+      context.strokeStyle = 'rgba(19, 17, 15, 0.9)';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(x + width * 0.12, y + height * 0.2);
+      context.lineTo(x + width * 0.45, y + height * 0.55);
+      context.lineTo(x + width * 0.3, y + height * 0.92);
+      context.moveTo(x + width * 0.45, y + height * 0.55);
+      context.lineTo(x + width * 0.88, y + height * 0.28);
+      context.moveTo(x + width * 0.45, y + height * 0.55);
+      context.lineTo(x + width * 0.82, y + height * 0.84);
+      context.stroke();
+      context.fillStyle = '#d2a06a';
+      context.fillRect(x + width * 0.12, y + height * 0.1, 2, 2);
+      context.fillRect(x + width * 0.76, y + height * 0.72, 2, 2);
+    } else {
+      context.fillStyle = 'rgba(102, 69, 45, 0.25)';
+      context.fillRect(x, y, width, height);
+      context.strokeStyle = warning
+        ? `rgba(255, 139, 84, ${pulse})`
+        : 'rgba(91, 61, 40, 0.46)';
+      context.lineWidth = warning ? 2 : 1;
+      context.strokeRect(x + 1, y + 1, width - 2, height - 2);
+      context.beginPath();
+      context.moveTo(x + width * 0.16, y + height * 0.18);
+      context.lineTo(x + width * 0.47, y + height * 0.51);
+      context.lineTo(x + width * 0.34, y + height * 0.83);
+      context.moveTo(x + width * 0.47, y + height * 0.51);
+      context.lineTo(x + width * 0.84, y + height * 0.22);
+      context.strokeStyle = warning ? `rgba(255, 187, 111, ${pulse})` : 'rgba(80, 53, 35, 0.55)';
+      context.lineWidth = warning ? 1.5 : 1;
+      context.stroke();
+      if (warning) {
+        context.fillStyle = '#fff0cf';
+        context.font = '9px monospace';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText((remaining / 1000).toFixed(1), x + width * 0.74, y + height * 0.69);
+      }
+    }
+    context.restore();
+  });
+}
+
 function drawAccessPaths() {
   const { width, height } = scene;
   accessiblePaths.forEach((path) => {
@@ -1021,6 +1146,15 @@ function getCourtCollisionMap() {
     )),
     walls: sandstoneWalls.map(toPixels),
     obstacles: staticObstacles.filter((obstacle) => obstacle.type !== 'wall').map(toPixels),
+    floorTiles: unstableFloorTiles.map((tile) => ({
+      id: tile.id,
+      x: tile.x * width,
+      y: tile.y * height,
+      width: tile.width * width,
+      height: tile.height * height,
+      state: tile.collapsed ? 'collapsed' : tile.steppedAt === null ? 'stable' : 'warning',
+      remainingMs: tile.steppedAt === null ? 2000 : Math.max(0, 2000 - (scene.time - tile.steppedAt)),
+    })),
     activeHazards: courtComponents
       .filter((component) => component instanceof WindingTube && component.active)
       .map((component) => ({ name: component.name, type: 'energized-tube' })),
@@ -1039,6 +1173,10 @@ window.courtCollision = Object.freeze({
   move: resolveCourtMovement,
   getMap: getCourtCollisionMap,
   getHazardsAt: getCourtHazardsAt,
+});
+window.courtFloorTiles = Object.freeze({
+  getStates: () => unstableFloorTiles.map(({ id, x, y, width, height, steppedAt, collapsed }) => ({ id, x, y, width, height, steppedAt, collapsed })),
+  reset: resetUnstableFloorTiles,
 });
 window.courtPlayer = Object.freeze({
   getPosition: () => ({ x: player.x * scene.width, y: player.y * scene.height }),
@@ -1066,6 +1204,7 @@ function render(timestamp) {
   scene.time = timestamp;
   if (!gameScreen.hidden) {
     player.update(deltaSeconds, movementKeys);
+    updateUnstableFloorTiles(timestamp);
   }
 
   drawBackground();
@@ -1076,6 +1215,7 @@ function render(timestamp) {
   courtComponents.filter((component) => component instanceof ObeliskComponent).slice(0, 2).forEach((component) => component.draw());
   courtComponents.filter((component) => component instanceof WindingTube).forEach((component) => component.draw());
   drawCourt();
+  drawUnstableFloorTiles();
   drawPillar(scene.width * 0.075, scene.height * 0.88, scene.width * 0.105, scene.height * 0.49);
   drawPillar(scene.width * 0.925, scene.height * 0.88, scene.width * 0.105, scene.height * 0.49);
   courtComponents.filter((component) => component instanceof ObeliskComponent).slice(2).forEach((component) => component.draw());
@@ -1208,6 +1348,8 @@ canvas.addEventListener('keydown', (event) => {
 function startLevel(level) {
   activeLevel.textContent = `LEVEL ${String(level).padStart(2, '0')} · ${levelNames[level]}`;
   movementKeys.clear();
+  resetUnstableFloorTiles();
+  componentStatus.textContent = 'Move with WASD or arrow keys. Click a control station to interact.';
   menuScreen.hidden = true;
   gameScreen.hidden = false;
   resizeCanvas();
