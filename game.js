@@ -1013,15 +1013,11 @@ function drawUnstableFloorTiles() {
     const elapsed = tile.steppedAt === null ? 0 : scene.time - tile.steppedAt;
     const remaining = Math.max(0, 2000 - elapsed);
     const warning = tile.steppedAt !== null && !tile.collapsed;
-    const crumbleProgress = warning ? Math.min(1, Math.max(0, (elapsed - 1500) / 500)) : 0;
     const pulse = warning ? 0.55 + (Math.sin(scene.time * 0.018) + 1) * 0.2 : 0.24;
 
     context.save();
     if (tile.collapsed) {
-      const pit = context.createLinearGradient(x, y, x + width, y + height);
-      pit.addColorStop(0, '#30251e');
-      pit.addColorStop(1, '#171512');
-      context.fillStyle = pit;
+      context.fillStyle = 'rgba(42, 32, 25, 0.84)';
       context.fillRect(x, y, width, height);
       context.strokeStyle = 'rgba(19, 17, 15, 0.9)';
       context.lineWidth = 2;
@@ -1038,14 +1034,6 @@ function drawUnstableFloorTiles() {
       context.fillRect(x + width * 0.12, y + height * 0.1, 2, 2);
       context.fillRect(x + width * 0.76, y + height * 0.72, 2, 2);
     } else {
-      context.save();
-      if (crumbleProgress > 0) {
-        context.translate(x + width * 0.5, y + height * (0.5 + crumbleProgress * 0.3));
-        context.rotate(Math.sin(scene.time * 0.025) * crumbleProgress * 0.08);
-        context.scale(1 - crumbleProgress * 0.16, 1 - crumbleProgress * 0.48);
-        context.translate(-x - width * 0.5, -y - height * 0.5);
-        context.globalAlpha = 1 - crumbleProgress;
-      }
       context.fillStyle = 'rgba(102, 69, 45, 0.25)';
       context.fillRect(x, y, width, height);
       context.strokeStyle = warning
@@ -1062,38 +1050,12 @@ function drawUnstableFloorTiles() {
       context.strokeStyle = warning ? `rgba(255, 187, 111, ${pulse})` : 'rgba(80, 53, 35, 0.55)';
       context.lineWidth = warning ? 1.5 : 1;
       context.stroke();
-      context.restore();
-
       if (warning) {
-        context.globalAlpha = 1;
         context.fillStyle = '#fff0cf';
         context.font = '9px monospace';
         context.textAlign = 'center';
         context.textBaseline = 'middle';
         context.fillText((remaining / 1000).toFixed(1), x + width * 0.74, y + height * 0.69);
-      }
-      if (crumbleProgress > 0) {
-        context.globalAlpha = 0.8 - crumbleProgress * 0.35;
-        for (let fragment = 0; fragment < 3; fragment += 1) {
-          const direction = fragment - 1;
-          const fragmentX = x + width * (0.32 + fragment * 0.18) + direction * crumbleProgress * width * 0.12;
-          const fragmentY = y + height * (0.38 + (fragment % 2) * 0.18) + crumbleProgress * height * (0.32 + fragment * 0.08);
-          const fragmentWidth = width * 0.2;
-          const fragmentHeight = height * 0.22;
-          context.save();
-          context.translate(fragmentX, fragmentY);
-          context.rotate(direction * crumbleProgress * 0.45);
-          context.fillStyle = fragment % 2 === 0 ? '#d0a06a' : '#a7794e';
-          context.beginPath();
-          context.moveTo(-fragmentWidth * 0.5, -fragmentHeight * 0.35);
-          context.lineTo(fragmentWidth * 0.42, -fragmentHeight * 0.5);
-          context.lineTo(fragmentWidth * 0.5, fragmentHeight * 0.36);
-          context.lineTo(-fragmentWidth * 0.28, fragmentHeight * 0.5);
-          context.closePath();
-          context.fill();
-          context.restore();
-        }
-        context.globalAlpha = 1;
       }
     }
     context.restore();
