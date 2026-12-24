@@ -177,7 +177,7 @@ body {
   .metric-decimal { font-size: 16px; }
   .bottom-bar { min-height: 66px; flex-wrap: wrap; padding: 11px 0; gap: 10px; }
   .operator-note { display: flex; flex-basis: 100%; }
-  .control-note { gap: 4px; }
+  .control-note { gap: 4px; flex-wrap: wrap; max-width: 100%; }
   .keycap { width: 19px; height: 19px; }
   .keycap-wide { width: 44px; }
   .direction-cap { width: 57px; }

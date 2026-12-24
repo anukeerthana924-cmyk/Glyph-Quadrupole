@@ -517,6 +517,9 @@ class FieldController extends CourtComponent {
       context.font = `500 ${Math.max(6, 7 * scale)}px monospace`;
       context.textAlign = 'center';
       context.fillText(pole.label, pole.x, pole.y + 12 * scale);
+      context.font = `500 ${Math.max(5, 6 * scale)}px monospace`;
+      context.fillStyle = active ? '#73e4d1' : 'rgba(240, 209, 149, 0.72)';
+      context.fillText(active ? 'ON' : 'OFF', pole.x, pole.y + 20 * scale);
       if (selected || active) {
         drawSelectionHalo(pole.x, pole.y - shaftHeight, 8 * scale, active);
       }
@@ -528,6 +531,11 @@ class QuadrupoleNetwork extends CourtComponent {
   constructor() {
     super('Two-node quadrupole network');
     this.nodes = [false, false];
+    this.fieldPoles = [false, false, false, false];
+  }
+
+  updateField(poles) {
+    this.fieldPoles = [...poles];
   }
 
   positions() {
@@ -557,6 +565,47 @@ class QuadrupoleNetwork extends CourtComponent {
     const [first, second] = this.positions();
     const scale = Math.max(0.65, Math.min(1, scene.width / 700));
     const midpoint = (first.x + second.x) * 0.5;
+    const fieldController = courtComponents.find((component) => component instanceof FieldController);
+    if (fieldController && this.fieldPoles.some(Boolean)) {
+      const fieldPoles = fieldController.positions();
+      const centerY = (first.y + second.y) * 0.5;
+      const fieldAxes = [
+        { poleIndexes: [0, 2], targets: [{ x: midpoint, y: centerY }] },
+        { poleIndexes: [3, 1], targets: [first, second] },
+      ];
+
+      fieldAxes.forEach(({ poleIndexes, targets }) => {
+        const [startIndex, endIndex] = poleIndexes;
+        const startActive = this.fieldPoles[startIndex];
+        const endActive = this.fieldPoles[endIndex];
+        if (!startActive && !endActive) {
+          return;
+        }
+
+        const start = fieldPoles[startIndex];
+        const end = fieldPoles[endIndex];
+        const drawFieldLine = (pole, target, bend) => {
+          context.beginPath();
+          context.moveTo(pole.x, pole.y);
+          context.quadraticCurveTo(midpoint + bend, centerY, target.x, target.y);
+          context.strokeStyle = 'rgba(103, 222, 209, 0.74)';
+          context.lineWidth = 2.2 * scale;
+          context.shadowColor = '#67ded1';
+          context.shadowBlur = 9;
+          context.stroke();
+          context.shadowBlur = 0;
+        };
+
+        if (startActive && endActive) {
+          drawFieldLine(start, end, startIndex === 0 ? -12 * scale : 0);
+        } else if (startActive) {
+          drawFieldLine(start, targets[0], startIndex === 0 ? -12 * scale : 0);
+        } else {
+          drawFieldLine(end, targets[targets.length - 1], endIndex === 2 ? 12 * scale : 0);
+        }
+      });
+    }
+
     context.beginPath();
     context.moveTo(first.x, first.y);
     context.bezierCurveTo(midpoint - 8 * scale, first.y - 9 * scale, midpoint + 8 * scale, second.y + 9 * scale, second.x, second.y);
@@ -1260,6 +1309,9 @@ function render(timestamp) {
   const deltaSeconds = previousFrame === 0 ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
   previousFrame = timestamp;
   scene.time = timestamp;
+  const fieldController = courtComponents.find((component) => component instanceof FieldController);
+  const quadrupoleNetwork = courtComponents.find((component) => component instanceof QuadrupoleNetwork);
+  quadrupoleNetwork.updateField(fieldController.poles);
   if (!gameScreen.hidden) {
     player.update(deltaSeconds, movementKeys);
     updateUnstableFloorTiles(timestamp);
@@ -1390,6 +1442,13 @@ document.addEventListener('visibilitychange', () => {
 });
 
 canvas.addEventListener('keydown', (event) => {
+  const poleIndex = Number(event.key) - 1;
+  if (poleIndex >= 0 && poleIndex < 4) {
+    event.preventDefault();
+    const fieldControllerIndex = courtComponents.findIndex((component) => component instanceof FieldController);
+    activateComponent(fieldControllerIndex, poleIndex);
+    return;
+  }
   if (event.key === ' ') {
     event.preventDefault();
     if (selectedComponentIndex >= 0) {
@@ -1408,7 +1467,7 @@ function startLevel(level) {
   movementKeys.clear();
   player.reset();
   resetUnstableFloorTiles();
-  componentStatus.textContent = 'Move with WASD or arrow keys. Click a control station to interact.';
+  componentStatus.textContent = 'Move with WASD or arrow keys. Click a control station to interact. Press 1–4 to toggle the north, east, south, and west poles.';
   menuScreen.hidden = true;
   gameScreen.hidden = false;
   resizeCanvas();
