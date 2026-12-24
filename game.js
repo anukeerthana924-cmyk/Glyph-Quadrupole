@@ -22,6 +22,7 @@ function resizeCanvas() {
   canvas.width = Math.round(scene.width * scene.pixelRatio);
   canvas.height = Math.round(scene.height * scene.pixelRatio);
   context.setTransform(scene.pixelRatio, 0, 0, scene.pixelRatio, 0, 0);
+  ensurePlayerOnWalkableGround();
 }
 
 function drawBackground() {
@@ -724,6 +725,15 @@ const staticObstacles = [
   { x: 0.09, y: 0.64, width: 0.045, height: 0.09, name: 'Southwest obelisk plinth', type: 'obelisk' },
   { x: 0.865, y: 0.64, width: 0.045, height: 0.09, name: 'Southeast obelisk plinth', type: 'obelisk' },
 ];
+const unstableFloorTiles = Array.from({ length: 8 }, (_, index) => ({
+  id: index + 1,
+  x: [0.34, 0.41, 0.59, 0.66][index % 4],
+  y: index < 4 ? 0.74 : 0.8,
+  width: 0.07,
+  height: 0.05,
+  steppedAt: null,
+  collapsed: false,
+}));
 const accessiblePaths = [
   { start: { x: 0.5, y: 0.95 }, first: { x: 0.5, y: 0.91 }, second: { x: 0.48, y: 0.86 }, end: { x: 0.5, y: 0.8 } },
   { start: { x: 0.16, y: 0.85 }, first: { x: 0.19, y: 0.81 }, second: { x: 0.22, y: 0.77 }, end: { x: 0.24, y: 0.72 } },
@@ -749,21 +759,25 @@ function isCourtPositionBlocked(x, y, radius = 0) {
   }
 
   if (radius === 0) {
-    return staticObstacles.some((obstacle) => (
+    const overlapsRectangle = (obstacle) => (
       normalizedX >= obstacle.x
       && normalizedX <= obstacle.x + obstacle.width
       && normalizedY >= obstacle.y
       && normalizedY <= obstacle.y + obstacle.height
-    ));
+    );
+    return staticObstacles.some(overlapsRectangle)
+      || unstableFloorTiles.some((tile) => tile.collapsed && overlapsRectangle(tile));
   }
 
-  return staticObstacles.some((obstacle) => {
+  const circleOverlapsRectangle = (obstacle) => {
     const closestX = Math.max(obstacle.x, Math.min(normalizedX, obstacle.x + obstacle.width));
     const closestY = Math.max(obstacle.y, Math.min(normalizedY, obstacle.y + obstacle.height));
     const dx = (normalizedX - closestX) * width;
     const dy = (normalizedY - closestY) * height;
     return dx * dx + dy * dy < radius * radius;
-  });
+  };
+  return staticObstacles.some(circleOverlapsRectangle)
+    || unstableFloorTiles.some((tile) => tile.collapsed && circleOverlapsRectangle(tile));
 }
 
 function resolveCourtMovement(position, delta, radius = 8) {
@@ -789,6 +803,301 @@ function resolveCourtMovement(position, delta, radius = 8) {
     }
   }
   return resolved;
+}
+
+class CourtPlayer {
+  constructor() {
+    this.speed = 155;
+    this.radius = 8;
+    this.reset();
+  }
+
+  reset() {
+    this.x = 0.5;
+    this.y = 0.91;
+    this.facingX = 0;
+    this.facingY = -1;
+    this.walkCycle = 0;
+    this.moving = false;
+  }
+
+  update(deltaSeconds, keys) {
+    let directionX = Number(keys.has('d') || keys.has('ArrowRight')) - Number(keys.has('a') || keys.has('ArrowLeft'));
+    let directionY = Number(keys.has('s') || keys.has('ArrowDown')) - Number(keys.has('w') || keys.has('ArrowUp'));
+    this.moving = directionX !== 0 || directionY !== 0;
+    if (!this.moving || scene.width === 0 || scene.height === 0) {
+      return;
+    }
+
+    const length = Math.hypot(directionX, directionY);
+    directionX /= length;
+    directionY /= length;
+    this.facingX = directionX;
+    this.facingY = directionY;
+
+    const position = resolveCourtMovement(
+      { x: this.x * scene.width, y: this.y * scene.height },
+      { x: directionX * this.speed * deltaSeconds, y: directionY * this.speed * deltaSeconds },
+      this.radius,
+    );
+    const movedX = position.x !== this.x * scene.width;
+    const movedY = position.y !== this.y * scene.height;
+    this.moving = movedX || movedY;
+    if (this.moving) {
+      this.walkCycle += deltaSeconds * 13;
+    }
+    this.x = position.x / scene.width;
+    this.y = position.y / scene.height;
+  }
+
+  draw() {
+    const x = this.x * scene.width;
+    const y = this.y * scene.height;
+    const scale = Math.max(1.08, Math.min(1.45, scene.width / 540));
+    const idleBob = this.moving ? 0 : Math.sin(scene.time * 0.003) * 0.6;
+    const stride = this.moving ? Math.sin(this.walkCycle) * 2.4 * scale : 0;
+    const facingAngle = Math.atan2(this.facingY, this.facingX) + Math.PI / 2;
+
+    context.save();
+    context.translate(x, y + idleBob);
+    context.fillStyle = 'rgba(57, 38, 27, 0.38)';
+    context.beginPath();
+    context.ellipse(1, 2 * scale, 10 * scale, 4 * scale, 0, 0, Math.PI * 2);
+    context.fill();
+    context.rotate(facingAngle);
+
+    context.fillStyle = '#533c2e';
+    context.beginPath();
+    context.ellipse(-3 * scale, 7 * scale + stride, 2 * scale, 3 * scale, 0, 0, Math.PI * 2);
+    context.ellipse(3 * scale, 7 * scale - stride, 2 * scale, 3 * scale, 0, 0, Math.PI * 2);
+    context.fill();
+
+    const robe = context.createLinearGradient(-9 * scale, 0, 9 * scale, 0);
+    robe.addColorStop(0, '#6d4933');
+    robe.addColorStop(0.48, '#d3a066');
+    robe.addColorStop(1, '#795039');
+    context.fillStyle = robe;
+    context.beginPath();
+    context.moveTo(0, -10 * scale);
+    context.quadraticCurveTo(9 * scale, -5 * scale, 8 * scale, 4 * scale);
+    context.lineTo(6 * scale, 9 * scale);
+    context.lineTo(-6 * scale, 9 * scale);
+    context.lineTo(-8 * scale, 4 * scale);
+    context.quadraticCurveTo(-9 * scale, -5 * scale, 0, -10 * scale);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = 'rgba(247, 211, 157, 0.8)';
+    context.lineWidth = 1.2 * scale;
+    context.stroke();
+
+    context.fillStyle = '#53c6b8';
+    context.beginPath();
+    context.moveTo(-6 * scale, 1 * scale);
+    context.lineTo(6 * scale, -1 * scale);
+    context.lineTo(7 * scale, 2 * scale);
+    context.lineTo(-5 * scale, 4 * scale);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = '#9b6946';
+    context.beginPath();
+    context.moveTo(-4 * scale, -5 * scale);
+    context.lineTo(-8 * scale, 1 * scale + stride);
+    context.lineTo(-5 * scale, 3 * scale + stride);
+    context.closePath();
+    context.fill();
+    context.beginPath();
+    context.moveTo(4 * scale, -5 * scale);
+    context.lineTo(8 * scale, 1 * scale - stride);
+    context.lineTo(5 * scale, 3 * scale - stride);
+    context.closePath();
+    context.fill();
+
+    context.fillStyle = '#f0c98e';
+    context.beginPath();
+    context.arc(0, -8 * scale, 4.5 * scale, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = '#755039';
+    context.beginPath();
+    context.arc(0, -9.1 * scale, 4.8 * scale, Math.PI, Math.PI * 2);
+    context.lineTo(3.4 * scale, -7.4 * scale);
+    context.lineTo(-3.4 * scale, -7.4 * scale);
+    context.closePath();
+    context.fill();
+    context.fillStyle = '#a4fff0';
+    context.beginPath();
+    context.arc(0, -8 * scale, 1.35 * scale, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+}
+
+const player = new CourtPlayer();
+const movementKeys = new Set();
+
+function ensurePlayerOnWalkableGround() {
+  if (scene.width === 0 || scene.height === 0) {
+    return;
+  }
+
+  const position = { x: player.x * scene.width, y: player.y * scene.height };
+  if (!isCourtPositionBlocked(position.x, position.y, player.radius)) {
+    return;
+  }
+
+  const safePosition = findNearestSafePlayerPosition(position);
+  player.x = safePosition.x / scene.width;
+  player.y = safePosition.y / scene.height;
+}
+
+function resetUnstableFloorTiles() {
+  unstableFloorTiles.forEach((tile) => {
+    tile.steppedAt = null;
+    tile.collapsed = false;
+  });
+}
+
+function isPlayerOverFloorTile(tile) {
+  const x = player.x * scene.width;
+  const y = player.y * scene.height;
+  const left = tile.x * scene.width;
+  const top = tile.y * scene.height;
+  const closestX = Math.max(left, Math.min(x, left + tile.width * scene.width));
+  const closestY = Math.max(top, Math.min(y, top + tile.height * scene.height));
+  return Math.hypot(x - closestX, y - closestY) <= player.radius;
+}
+
+function findNearestSafePlayerPosition(position) {
+  const maxDistance = Math.max(scene.width, scene.height);
+  for (let distance = 4; distance <= maxDistance; distance += 4) {
+    for (let angle = 0; angle < Math.PI * 2; angle += Math.PI / 12) {
+      const candidate = {
+        x: position.x + Math.cos(angle) * distance,
+        y: position.y + Math.sin(angle) * distance,
+      };
+      if (!isCourtPositionBlocked(candidate.x, candidate.y, player.radius)) {
+        return candidate;
+      }
+    }
+  }
+  return { x: scene.width * 0.5, y: scene.height * 0.91 };
+}
+
+function updateUnstableFloorTiles(timestamp) {
+  unstableFloorTiles.forEach((tile) => {
+    if (tile.collapsed) {
+      return;
+    }
+    if (tile.steppedAt === null && isPlayerOverFloorTile(tile)) {
+      tile.steppedAt = timestamp;
+      componentStatus.textContent = `Unstable floor tile ${tile.id}: collapse in 2 seconds.`;
+    }
+    if (tile.steppedAt !== null && timestamp - tile.steppedAt >= 2000) {
+      tile.collapsed = true;
+      if (isPlayerOverFloorTile(tile)) {
+        const safePosition = findNearestSafePlayerPosition({ x: player.x * scene.width, y: player.y * scene.height });
+        player.x = safePosition.x / scene.width;
+        player.y = safePosition.y / scene.height;
+      }
+      componentStatus.textContent = `Unstable floor tile ${tile.id} collapsed. Keep moving.`;
+    }
+  });
+}
+
+function drawUnstableFloorTiles() {
+  unstableFloorTiles.forEach((tile) => {
+    const x = tile.x * scene.width;
+    const y = tile.y * scene.height;
+    const width = tile.width * scene.width;
+    const height = tile.height * scene.height;
+    const elapsed = tile.steppedAt === null ? 0 : scene.time - tile.steppedAt;
+    const remaining = Math.max(0, 2000 - elapsed);
+    const warning = tile.steppedAt !== null && !tile.collapsed;
+    const crumbleProgress = warning ? Math.min(1, Math.max(0, (elapsed - 1500) / 500)) : 0;
+    const pulse = warning ? 0.55 + (Math.sin(scene.time * 0.018) + 1) * 0.2 : 0.24;
+
+    context.save();
+    if (tile.collapsed) {
+      const pit = context.createLinearGradient(x, y, x + width, y + height);
+      pit.addColorStop(0, '#30251e');
+      pit.addColorStop(1, '#171512');
+      context.fillStyle = pit;
+      context.fillRect(x, y, width, height);
+      context.strokeStyle = 'rgba(19, 17, 15, 0.9)';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(x + width * 0.12, y + height * 0.2);
+      context.lineTo(x + width * 0.45, y + height * 0.55);
+      context.lineTo(x + width * 0.3, y + height * 0.92);
+      context.moveTo(x + width * 0.45, y + height * 0.55);
+      context.lineTo(x + width * 0.88, y + height * 0.28);
+      context.moveTo(x + width * 0.45, y + height * 0.55);
+      context.lineTo(x + width * 0.82, y + height * 0.84);
+      context.stroke();
+      context.fillStyle = '#d2a06a';
+      context.fillRect(x + width * 0.12, y + height * 0.1, 2, 2);
+      context.fillRect(x + width * 0.76, y + height * 0.72, 2, 2);
+    } else {
+      context.save();
+      if (crumbleProgress > 0) {
+        context.translate(x + width * 0.5, y + height * (0.5 + crumbleProgress * 0.3));
+        context.rotate(Math.sin(scene.time * 0.025) * crumbleProgress * 0.08);
+        context.scale(1 - crumbleProgress * 0.16, 1 - crumbleProgress * 0.48);
+        context.translate(-x - width * 0.5, -y - height * 0.5);
+        context.globalAlpha = 1 - crumbleProgress;
+      }
+      context.fillStyle = 'rgba(102, 69, 45, 0.25)';
+      context.fillRect(x, y, width, height);
+      context.strokeStyle = warning
+        ? `rgba(255, 139, 84, ${pulse})`
+        : 'rgba(91, 61, 40, 0.46)';
+      context.lineWidth = warning ? 2 : 1;
+      context.strokeRect(x + 1, y + 1, width - 2, height - 2);
+      context.beginPath();
+      context.moveTo(x + width * 0.16, y + height * 0.18);
+      context.lineTo(x + width * 0.47, y + height * 0.51);
+      context.lineTo(x + width * 0.34, y + height * 0.83);
+      context.moveTo(x + width * 0.47, y + height * 0.51);
+      context.lineTo(x + width * 0.84, y + height * 0.22);
+      context.strokeStyle = warning ? `rgba(255, 187, 111, ${pulse})` : 'rgba(80, 53, 35, 0.55)';
+      context.lineWidth = warning ? 1.5 : 1;
+      context.stroke();
+      context.restore();
+
+      if (warning) {
+        context.globalAlpha = 1;
+        context.fillStyle = '#fff0cf';
+        context.font = '9px monospace';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText((remaining / 1000).toFixed(1), x + width * 0.74, y + height * 0.69);
+      }
+      if (crumbleProgress > 0) {
+        context.globalAlpha = 0.8 - crumbleProgress * 0.35;
+        for (let fragment = 0; fragment < 3; fragment += 1) {
+          const direction = fragment - 1;
+          const fragmentX = x + width * (0.32 + fragment * 0.18) + direction * crumbleProgress * width * 0.12;
+          const fragmentY = y + height * (0.38 + (fragment % 2) * 0.18) + crumbleProgress * height * (0.32 + fragment * 0.08);
+          const fragmentWidth = width * 0.2;
+          const fragmentHeight = height * 0.22;
+          context.save();
+          context.translate(fragmentX, fragmentY);
+          context.rotate(direction * crumbleProgress * 0.45);
+          context.fillStyle = fragment % 2 === 0 ? '#d0a06a' : '#a7794e';
+          context.beginPath();
+          context.moveTo(-fragmentWidth * 0.5, -fragmentHeight * 0.35);
+          context.lineTo(fragmentWidth * 0.42, -fragmentHeight * 0.5);
+          context.lineTo(fragmentWidth * 0.5, fragmentHeight * 0.36);
+          context.lineTo(-fragmentWidth * 0.28, fragmentHeight * 0.5);
+          context.closePath();
+          context.fill();
+          context.restore();
+        }
+        context.globalAlpha = 1;
+      }
+    }
+    context.restore();
+  });
 }
 
 function drawAccessPaths() {
@@ -895,6 +1204,15 @@ function getCourtCollisionMap() {
     )),
     walls: sandstoneWalls.map(toPixels),
     obstacles: staticObstacles.filter((obstacle) => obstacle.type !== 'wall').map(toPixels),
+    floorTiles: unstableFloorTiles.map((tile) => ({
+      id: tile.id,
+      x: tile.x * width,
+      y: tile.y * height,
+      width: tile.width * width,
+      height: tile.height * height,
+      state: tile.collapsed ? 'collapsed' : tile.steppedAt === null ? 'stable' : 'warning',
+      remainingMs: tile.steppedAt === null ? 2000 : Math.max(0, 2000 - (scene.time - tile.steppedAt)),
+    })),
     activeHazards: courtComponents
       .filter((component) => component instanceof WindingTube && component.active)
       .map((component) => ({ name: component.name, type: 'energized-tube' })),
@@ -913,6 +1231,15 @@ window.courtCollision = Object.freeze({
   move: resolveCourtMovement,
   getMap: getCourtCollisionMap,
   getHazardsAt: getCourtHazardsAt,
+});
+window.courtFloorTiles = Object.freeze({
+  getStates: () => unstableFloorTiles.map(({ id, x, y, width, height, steppedAt, collapsed }) => ({ id, x, y, width, height, steppedAt, collapsed })),
+  reset: resetUnstableFloorTiles,
+});
+window.courtPlayer = Object.freeze({
+  getPosition: () => ({ x: player.x * scene.width, y: player.y * scene.height }),
+  getFacing: () => ({ x: player.facingX, y: player.facingY }),
+  getRadius: () => player.radius,
 });
 
 function drawParticles(deltaSeconds) {
@@ -933,6 +1260,10 @@ function render(timestamp) {
   const deltaSeconds = previousFrame === 0 ? 0 : Math.min((timestamp - previousFrame) / 1000, 0.05);
   previousFrame = timestamp;
   scene.time = timestamp;
+  if (!gameScreen.hidden) {
+    player.update(deltaSeconds, movementKeys);
+    updateUnstableFloorTiles(timestamp);
+  }
 
   drawBackground();
   drawAccessPaths();
@@ -942,11 +1273,13 @@ function render(timestamp) {
   courtComponents.filter((component) => component instanceof ObeliskComponent).slice(0, 2).forEach((component) => component.draw());
   courtComponents.filter((component) => component instanceof WindingTube).forEach((component) => component.draw());
   drawCourt();
+  drawUnstableFloorTiles();
   drawPillar(scene.width * 0.075, scene.height * 0.88, scene.width * 0.105, scene.height * 0.49);
   drawPillar(scene.width * 0.925, scene.height * 0.88, scene.width * 0.105, scene.height * 0.49);
   courtComponents.filter((component) => component instanceof ObeliskComponent).slice(2).forEach((component) => component.draw());
   courtComponents.filter((component) => component instanceof FieldController || component instanceof QuadrupoleNetwork || component instanceof IonEmitter)
     .forEach((component) => component.draw());
+  player.draw();
   drawParticles(deltaSeconds);
   requestAnimationFrame(render);
 }
@@ -1000,6 +1333,10 @@ canvas.addEventListener('click', (event) => {
   interactAt(event.clientX - bounds.left, event.clientY - bounds.top);
 });
 
+canvas.addEventListener('pointerdown', () => {
+  canvas.focus({ preventScroll: true });
+});
+
 canvas.addEventListener('pointermove', (event) => {
   const bounds = canvas.getBoundingClientRect();
   let hoveringComponent = false;
@@ -1018,17 +1355,41 @@ canvas.addEventListener('pointermove', (event) => {
   canvas.style.cursor = hoveringComponent ? 'pointer' : 'default';
 });
 
-canvas.addEventListener('keydown', (event) => {
-  const navigationKeys = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-  if (navigationKeys.includes(event.key)) {
-    event.preventDefault();
-    const direction = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 1;
-    const start = selectedComponentIndex < 0 ? (direction > 0 ? -1 : 0) : selectedComponentIndex;
-    const next = (start + direction + courtComponents.length) % courtComponents.length;
-    selectComponent(next);
-    componentStatus.textContent = `${courtComponents[next].name} selected. Press Enter or Space to activate.`;
+const movementKeysByCode = new Map([
+  ['KeyW', 'w'],
+  ['KeyA', 'a'],
+  ['KeyS', 's'],
+  ['KeyD', 'd'],
+  ['ArrowUp', 'ArrowUp'],
+  ['ArrowLeft', 'ArrowLeft'],
+  ['ArrowDown', 'ArrowDown'],
+  ['ArrowRight', 'ArrowRight'],
+]);
+
+window.addEventListener('keydown', (event) => {
+  const movementKey = movementKeysByCode.get(event.code);
+  if (!movementKey || gameScreen.hidden || document.activeElement !== canvas) {
     return;
   }
+  event.preventDefault();
+  movementKeys.add(movementKey);
+});
+
+window.addEventListener('keyup', (event) => {
+  const movementKey = movementKeysByCode.get(event.code);
+  if (movementKey) {
+    movementKeys.delete(movementKey);
+  }
+});
+
+window.addEventListener('blur', () => movementKeys.clear());
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    movementKeys.clear();
+  }
+});
+
+canvas.addEventListener('keydown', (event) => {
   if (event.key === ' ') {
     event.preventDefault();
     if (selectedComponentIndex >= 0) {
@@ -1044,13 +1405,18 @@ canvas.addEventListener('keydown', (event) => {
 
 function startLevel(level) {
   activeLevel.textContent = `LEVEL ${String(level).padStart(2, '0')} · ${levelNames[level]}`;
+  movementKeys.clear();
+  player.reset();
+  resetUnstableFloorTiles();
+  componentStatus.textContent = 'Move with WASD or arrow keys. Click a control station to interact.';
   menuScreen.hidden = true;
   gameScreen.hidden = false;
   resizeCanvas();
-  gameScreen.querySelector('[data-menu-link]').focus();
+  canvas.focus({ preventScroll: true });
 }
 
 function showMenu() {
+  movementKeys.clear();
   gameScreen.hidden = true;
   menuScreen.hidden = false;
   menuScreen.querySelector('[data-start-game]').focus();
